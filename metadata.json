@@ -1,0 +1,6 @@
+{
+  "name": "Velicham",
+  "description": "VELICHAM – Islamic Prayer Companion with offline astronomical prayer calculations, GPS & manual city detection, automatic country-based calculation methods, and Qibla, Hijri Calendar & Quran navigation.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

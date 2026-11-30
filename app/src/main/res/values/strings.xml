@@ -1,0 +1,49 @@
+<resources>
+    <string name="app_name">Velicham</string>
+    <string name="app_full_title">VELICHAM</string>
+    <string name="app_subtitle">Islamic Prayer Companion</string>
+
+    <string name="nav_prayers">Prayers</string>
+    <string name="nav_qibla">Qibla</string>
+    <string name="nav_calendar">Hijri</string>
+    <string name="nav_quran">Quran</string>
+    <string name="nav_settings">Settings</string>
+
+    <string name="cd_app_logo">Velicham crescent moon and star emblem</string>
+    <string name="cd_hero_background">Serene Islamic twilight arch</string>
+    <string name="cd_select_location">Select city or detect GPS location</string>
+    <string name="cd_refresh_gps">Refresh GPS location</string>
+    <string name="cd_previous_day">Previous day</string>
+    <string name="cd_next_day">Next day</string>
+    <string name="cd_open_settings">Open settings</string>
+
+    <string name="location_empty_title">Choose Your Location</string>
+    <string name="location_empty_body">Allow GPS location access or search for your city and country to calculate accurate astronomical prayer times for your local timezone.</string>
+    <string name="action_detect_gps">Detect My Location</string>
+    <string name="action_search_city">Search City &amp; Country</string>
+    <string name="action_retry">Retry</string>
+    <string name="action_open_app_settings">App Settings</string>
+
+    <string name="permission_denied_title">Location Access Declined</string>
+    <string name="permission_denied_body">You can grant location permission anytime or select your city manually below.</string>
+
+    <string name="notification_channel_name">Prayer Time Alerts</string>
+    <string name="notification_channel_desc">Reminders for daily Islamic prayer times</string>
+    <string name="notification_channel_full_adhan_name">Full Adhan Alerts</string>
+    <string name="notification_channel_full_adhan_desc">Notifications that trigger full offline Adhan audio at prayer time</string>
+    <string name="notification_channel_short_adhan_name">Short Adhan Sounds</string>
+    <string name="notification_channel_short_adhan_desc">Prayer alerts with a brief opening Adhan sound</string>
+    <string name="notification_channel_pre_prayer_name">Pre-Prayer Reminders</string>
+    <string name="notification_channel_pre_prayer_desc">Early reminders 5, 10, or 15 minutes before prayer</string>
+    <string name="notification_channel_silent_name">Silent Prayer Alerts</string>
+    <string name="notification_channel_silent_desc">Quiet visual reminders without sound or vibration</string>
+    <string name="notification_channel_adhan_playback_name">Adhan Audio Playback</string>
+    <string name="notification_channel_adhan_playback_desc">Active Adhan audio player with stop control</string>
+    <string name="action_stop_adhan">Stop Adhan</string>
+    <string name="notification_channel_daily_reminder_name">Daily Islamic Reminders</string>
+    <string name="notification_channel_daily_reminder_desc">Daily authentic Quran verses, verified Hadith, and Duas</string>
+    <string name="notification_channel_prep_wudu_name">Wudu &amp; Prayer Preparation</string>
+    <string name="notification_channel_prep_wudu_desc">Independent reminders before prayer to perform Wudu and prepare</string>
+    <string name="notification_channel_quran_media_name">Quran Recitation Player</string>
+    <string name="notification_channel_quran_media_desc">Playback controls for ongoing Quran audio recitation</string>
+</resources>
