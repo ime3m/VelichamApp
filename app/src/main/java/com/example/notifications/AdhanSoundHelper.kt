@@ -32,8 +32,12 @@ object AdhanSoundHelper {
     const val CHANNEL_PRE_PRAYER = "velicham_pre_prayer_v2"
     const val CHANNEL_PREP_WUDU = "velicham_prep_wudu_v1"
     const val CHANNEL_SILENT = "velicham_silent_prayer_v2"
-    const val CHANNEL_ADHAN_PLAYBACK = "velicham_adhan_playback_v2"
+    const val CHANNEL_ADHAN_PLAYBACK = "velicham_adhan_playback_v4"
+    private const val LEGACY_CHANNEL_ADHAN_PLAYBACK_V3 = "velicham_adhan_playback_v3"
     const val CHANNEL_DAILY_REMINDER = "velicham_daily_reminder_v1"
+    const val CHANNEL_ADHKAR_REMINDER = "velicham_adhkar_reminder_v1"
+    const val CHANNEL_RAMADAN_REMINDER = "velicham_ramadan_reminder_v1"
+    const val CHANNEL_JUMUAH_REMINDER = "velicham_jumuah_reminder_v1"
     const val CHANNEL_QURAN_MEDIA = "velicham_quran_media_v1"
     private const val CHANNEL_SHORT_ADHAN_PREFIX = "velicham_short_adhan_v2_"
 
@@ -61,6 +65,23 @@ object AdhanSoundHelper {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
             ?: return
+        val loc = com.example.localization.AppLocaleManager.localizedContextFromSaved(context)
+
+        fun upsertChannel(
+            id: String,
+            name: String,
+            desc: String,
+            create: () -> NotificationChannel
+        ) {
+            val existing = manager.getNotificationChannel(id)
+            if (existing == null) {
+                manager.createNotificationChannel(create())
+            } else if (existing.name?.toString() != name || existing.description != desc) {
+                existing.name = name
+                existing.description = desc
+                manager.createNotificationChannel(existing)
+            }
+        }
 
         // 1. Short Adhan channels (one per Adhan sound because channel sound URI is immutable once created)
         val notifAudioAttrs = AudioAttributes.Builder()
@@ -70,123 +91,154 @@ object AdhanSoundHelper {
 
         AdhanSound.entries.forEach { sound ->
             val id = shortChannelId(sound)
-            if (manager.getNotificationChannel(id) == null) {
-                val channel = NotificationChannel(
-                    id,
-                    "${context.getString(R.string.notification_channel_short_adhan_name)} · ${sound.displayName}",
-                    NotificationManager.IMPORTANCE_HIGH
-                ).apply {
-                    description = context.getString(R.string.notification_channel_short_adhan_desc)
+            val name = "${loc.getString(R.string.notification_channel_short_adhan_name)} · ${sound.displayName}"
+            val desc = loc.getString(R.string.notification_channel_short_adhan_desc)
+            upsertChannel(id, name, desc) {
+                NotificationChannel(id, name, NotificationManager.IMPORTANCE_HIGH).apply {
+                    description = desc
                     setSound(rawUri(context, shortRawResId(sound)), notifAudioAttrs)
                     enableVibration(true)
                     lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
                 }
-                manager.createNotificationChannel(channel)
             }
         }
 
         // 2. Full Adhan alert channel (sound handled cleanly by AdhanPlaybackService MediaPlayer)
-        if (manager.getNotificationChannel(CHANNEL_FULL_ADHAN) == null) {
-            val channel = NotificationChannel(
-                CHANNEL_FULL_ADHAN,
-                context.getString(R.string.notification_channel_full_adhan_name),
-                NotificationManager.IMPORTANCE_HIGH
-            ).apply {
-                description = context.getString(R.string.notification_channel_full_adhan_desc)
-                setSound(null, null)
-                enableVibration(true)
-                lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
+        run {
+            val name = loc.getString(R.string.notification_channel_full_adhan_name)
+            val desc = loc.getString(R.string.notification_channel_full_adhan_desc)
+            upsertChannel(CHANNEL_FULL_ADHAN, name, desc) {
+                NotificationChannel(CHANNEL_FULL_ADHAN, name, NotificationManager.IMPORTANCE_HIGH).apply {
+                    description = desc
+                    setSound(null, null)
+                    enableVibration(true)
+                    lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
+                }
             }
-            manager.createNotificationChannel(channel)
         }
 
-        // 3. Adhan active playback foreground service channel
-        if (manager.getNotificationChannel(CHANNEL_ADHAN_PLAYBACK) == null) {
-            val channel = NotificationChannel(
-                CHANNEL_ADHAN_PLAYBACK,
-                context.getString(R.string.notification_channel_adhan_playback_name),
-                NotificationManager.IMPORTANCE_LOW
-            ).apply {
-                description = context.getString(R.string.notification_channel_adhan_playback_desc)
-                setSound(null, null)
-                enableVibration(false)
-                setShowBadge(false)
-                lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
+        // 3. Adhan active playback foreground service channel (IMPORTANCE_HIGH for heads-up banner;
+        // silent channel audio because AdhanPlaybackService MediaPlayer is the single audio stream)
+        run {
+            runCatching { manager.deleteNotificationChannel(LEGACY_CHANNEL_ADHAN_PLAYBACK_V3) }
+            val name = loc.getString(R.string.notification_channel_adhan_playback_name)
+            val desc = loc.getString(R.string.notification_channel_adhan_playback_desc)
+            upsertChannel(CHANNEL_ADHAN_PLAYBACK, name, desc) {
+                NotificationChannel(CHANNEL_ADHAN_PLAYBACK, name, NotificationManager.IMPORTANCE_HIGH).apply {
+                    description = desc
+                    setSound(null, null)
+                    enableVibration(true)
+                    setShowBadge(false)
+                    lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
+                }
             }
-            manager.createNotificationChannel(channel)
         }
 
         // 4. Pre-prayer reminder channel
-        if (manager.getNotificationChannel(CHANNEL_PRE_PRAYER) == null) {
-            val channel = NotificationChannel(
-                CHANNEL_PRE_PRAYER,
-                context.getString(R.string.notification_channel_pre_prayer_name),
-                NotificationManager.IMPORTANCE_HIGH
-            ).apply {
-                description = context.getString(R.string.notification_channel_pre_prayer_desc)
-                enableVibration(true)
-                lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
+        run {
+            val name = loc.getString(R.string.notification_channel_pre_prayer_name)
+            val desc = loc.getString(R.string.notification_channel_pre_prayer_desc)
+            upsertChannel(CHANNEL_PRE_PRAYER, name, desc) {
+                NotificationChannel(CHANNEL_PRE_PRAYER, name, NotificationManager.IMPORTANCE_HIGH).apply {
+                    description = desc
+                    enableVibration(true)
+                    lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
+                }
             }
-            manager.createNotificationChannel(channel)
         }
 
         // 4b. Wudu & Prayer Preparation channel
-        if (manager.getNotificationChannel(CHANNEL_PREP_WUDU) == null) {
-            val channel = NotificationChannel(
-                CHANNEL_PREP_WUDU,
-                context.getString(R.string.notification_channel_prep_wudu_name),
-                NotificationManager.IMPORTANCE_HIGH
-            ).apply {
-                description = context.getString(R.string.notification_channel_prep_wudu_desc)
-                enableVibration(true)
-                lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
+        run {
+            val name = loc.getString(R.string.notification_channel_prep_wudu_name)
+            val desc = loc.getString(R.string.notification_channel_prep_wudu_desc)
+            upsertChannel(CHANNEL_PREP_WUDU, name, desc) {
+                NotificationChannel(CHANNEL_PREP_WUDU, name, NotificationManager.IMPORTANCE_HIGH).apply {
+                    description = desc
+                    enableVibration(true)
+                    lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
+                }
             }
-            manager.createNotificationChannel(channel)
         }
 
         // 5. Silent prayer alert channel
-        if (manager.getNotificationChannel(CHANNEL_SILENT) == null) {
-            val channel = NotificationChannel(
-                CHANNEL_SILENT,
-                context.getString(R.string.notification_channel_silent_name),
-                NotificationManager.IMPORTANCE_DEFAULT
-            ).apply {
-                description = context.getString(R.string.notification_channel_silent_desc)
-                setSound(null, null)
-                enableVibration(false)
-                lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
+        run {
+            val name = loc.getString(R.string.notification_channel_silent_name)
+            val desc = loc.getString(R.string.notification_channel_silent_desc)
+            upsertChannel(CHANNEL_SILENT, name, desc) {
+                NotificationChannel(CHANNEL_SILENT, name, NotificationManager.IMPORTANCE_DEFAULT).apply {
+                    description = desc
+                    setSound(null, null)
+                    enableVibration(false)
+                    lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
+                }
             }
-            manager.createNotificationChannel(channel)
         }
 
         // 6. Daily Islamic reminder channel
-        if (manager.getNotificationChannel(CHANNEL_DAILY_REMINDER) == null) {
-            val channel = NotificationChannel(
-                CHANNEL_DAILY_REMINDER,
-                context.getString(R.string.notification_channel_daily_reminder_name),
-                NotificationManager.IMPORTANCE_DEFAULT
-            ).apply {
-                description = context.getString(R.string.notification_channel_daily_reminder_desc)
-                enableVibration(true)
-                lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
+        run {
+            val name = loc.getString(R.string.notification_channel_daily_reminder_name)
+            val desc = loc.getString(R.string.notification_channel_daily_reminder_desc)
+            upsertChannel(CHANNEL_DAILY_REMINDER, name, desc) {
+                NotificationChannel(CHANNEL_DAILY_REMINDER, name, NotificationManager.IMPORTANCE_DEFAULT).apply {
+                    description = desc
+                    enableVibration(true)
+                    lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
+                }
             }
-            manager.createNotificationChannel(channel)
         }
 
-        // 7. Quran recitation media playback channel
-        if (manager.getNotificationChannel(CHANNEL_QURAN_MEDIA) == null) {
-            val channel = NotificationChannel(
-                CHANNEL_QURAN_MEDIA,
-                context.getString(R.string.notification_channel_quran_media_name),
-                NotificationManager.IMPORTANCE_LOW
-            ).apply {
-                description = context.getString(R.string.notification_channel_quran_media_desc)
-                setSound(null, null)
-                enableVibration(false)
-                setShowBadge(false)
-                lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
+        // 7. Adhkar Morning & Evening reminder channel
+        run {
+            val name = loc.getString(R.string.notification_channel_adhkar_name)
+            val desc = loc.getString(R.string.notification_channel_adhkar_desc)
+            upsertChannel(CHANNEL_ADHKAR_REMINDER, name, desc) {
+                NotificationChannel(CHANNEL_ADHKAR_REMINDER, name, NotificationManager.IMPORTANCE_HIGH).apply {
+                    description = desc
+                    enableVibration(true)
+                    lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
+                }
             }
-            manager.createNotificationChannel(channel)
+        }
+
+        // 8. Ramadan Suhoor, Iftar & Last 10 Nights channel
+        run {
+            val name = loc.getString(R.string.notification_channel_ramadan_name)
+            val desc = loc.getString(R.string.notification_channel_ramadan_desc)
+            upsertChannel(CHANNEL_RAMADAN_REMINDER, name, desc) {
+                NotificationChannel(CHANNEL_RAMADAN_REMINDER, name, NotificationManager.IMPORTANCE_HIGH).apply {
+                    description = desc
+                    enableVibration(true)
+                    lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
+                }
+            }
+        }
+
+        // 8b. Optional Friday Jumu'ah Khutbah reminder channel
+        run {
+            val name = loc.getString(R.string.notification_channel_jumuah_name)
+            val desc = loc.getString(R.string.notification_channel_jumuah_desc)
+            upsertChannel(CHANNEL_JUMUAH_REMINDER, name, desc) {
+                NotificationChannel(CHANNEL_JUMUAH_REMINDER, name, NotificationManager.IMPORTANCE_HIGH).apply {
+                    description = desc
+                    enableVibration(true)
+                    lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
+                }
+            }
+        }
+
+        // 9. Quran recitation media playback channel
+        run {
+            val name = loc.getString(R.string.notification_channel_quran_media_name)
+            val desc = loc.getString(R.string.notification_channel_quran_media_desc)
+            upsertChannel(CHANNEL_QURAN_MEDIA, name, desc) {
+                NotificationChannel(CHANNEL_QURAN_MEDIA, name, NotificationManager.IMPORTANCE_LOW).apply {
+                    description = desc
+                    setSound(null, null)
+                    enableVibration(false)
+                    setShowBadge(false)
+                    lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
+                }
+            }
         }
     }
 
@@ -281,4 +333,121 @@ object AdhanSoundHelper {
             else -> "$mins min"
         }
     }
+
+    fun inspectChannel(context: Context, channelId: String): NotificationChannelDiagnostic {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+            val appEnabled = androidx.core.app.NotificationManagerCompat.from(context).areNotificationsEnabled()
+            return NotificationChannelDiagnostic(
+                channelId = channelId,
+                channelName = "Prayer Notifications",
+                isEnabled = appEnabled,
+                importance = if (appEnabled) NotificationManager.IMPORTANCE_HIGH else NotificationManager.IMPORTANCE_NONE,
+                isMutedBySystem = !appEnabled
+            )
+        }
+        ensureAllChannels(context)
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+            ?: return NotificationChannelDiagnostic(
+                channelId = channelId,
+                channelName = channelId,
+                isEnabled = true,
+                importance = NotificationManager.IMPORTANCE_HIGH,
+                isMutedBySystem = false
+            )
+        val channel = manager.getNotificationChannel(channelId)
+            ?: return NotificationChannelDiagnostic(
+                channelId = channelId,
+                channelName = channelId,
+                isEnabled = true,
+                importance = NotificationManager.IMPORTANCE_HIGH,
+                isMutedBySystem = false
+            )
+        val enabled = channel.importance != NotificationManager.IMPORTANCE_NONE
+        return NotificationChannelDiagnostic(
+            channelId = channel.id,
+            channelName = channel.name?.toString().orEmpty().ifBlank { channel.id },
+            isEnabled = enabled,
+            importance = channel.importance,
+            isMutedBySystem = !enabled
+        )
+    }
+
+    fun isPlaybackChannelEnabled(context: Context): Boolean {
+        val appEnabled = androidx.core.app.NotificationManagerCompat.from(context).areNotificationsEnabled()
+        if (!appEnabled) return false
+        return inspectChannel(context, CHANNEL_ADHAN_PLAYBACK).isEnabled
+    }
+
+    fun channelIdForPrayerConfig(
+        mode: PrayerAlertMode,
+        sound: AdhanSound
+    ): String = when (mode) {
+        PrayerAlertMode.FULL_ADHAN, PrayerAlertMode.SHORT_ADHAN -> CHANNEL_ADHAN_PLAYBACK
+        PrayerAlertMode.SILENT, PrayerAlertMode.OFF -> CHANNEL_SILENT
+    }
+
+    fun inspectPrayerChannelsHealth(
+        context: Context,
+        preferences: com.example.domain.model.UserPreferences
+    ): PrayerChannelsHealth {
+        val appNotificationsEnabled = androidx.core.app.NotificationManagerCompat.from(context)
+            .areNotificationsEnabled()
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+            return PrayerChannelsHealth(
+                areAppNotificationsEnabled = appNotificationsEnabled,
+                allActiveChannelsEnabled = appNotificationsEnabled,
+                blockedChannelIds = emptyList(),
+                blockedChannelNames = emptyList(),
+                primaryBlockedChannelId = null
+            )
+        }
+        ensureAllChannels(context)
+        val checkedIds = linkedSetOf<String>()
+        com.example.domain.model.PrayerName.entries.forEach { prayer ->
+            val mode = preferences.alertModeFor(prayer)
+            if (mode != PrayerAlertMode.OFF) {
+                val sound = preferences.adhanSoundFor(prayer)
+                checkedIds.add(channelIdForPrayerConfig(mode, sound))
+                if (mode == PrayerAlertMode.FULL_ADHAN) {
+                    checkedIds.add(CHANNEL_FULL_ADHAN)
+                }
+            }
+        }
+        if (checkedIds.isEmpty()) {
+            checkedIds.add(shortChannelId(preferences.selectedAdhanSound))
+        }
+        if (preferences.jumuahReminder.enabled) {
+            checkedIds.add(CHANNEL_JUMUAH_REMINDER)
+        }
+        if (preferences.prepReminderEnabled) {
+            checkedIds.add(CHANNEL_PREP_WUDU)
+        }
+
+        val diagnostics = checkedIds.map { inspectChannel(context, it) }
+        val blocked = diagnostics.filter { !it.isEnabled }
+        return PrayerChannelsHealth(
+            areAppNotificationsEnabled = appNotificationsEnabled,
+            allActiveChannelsEnabled = appNotificationsEnabled && blocked.isEmpty(),
+            blockedChannelIds = blocked.map { it.channelId },
+            blockedChannelNames = blocked.map { it.channelName },
+            primaryBlockedChannelId = blocked.firstOrNull()?.channelId
+        )
+    }
 }
+
+data class NotificationChannelDiagnostic(
+    val channelId: String,
+    val channelName: String,
+    val isEnabled: Boolean,
+    val importance: Int,
+    val isMutedBySystem: Boolean
+)
+
+data class PrayerChannelsHealth(
+    val areAppNotificationsEnabled: Boolean = true,
+    val allActiveChannelsEnabled: Boolean = true,
+    val blockedChannelIds: List<String> = emptyList(),
+    val blockedChannelNames: List<String> = emptyList(),
+    val primaryBlockedChannelId: String? = null
+)
+

@@ -1,14 +1,16 @@
 <resources>
     <string name="app_name">Velicham</string>
-    <string name="app_full_title">VELICHAM</string>
+    <string name="app_full_title" translatable="false">VELICHAM</string>
     <string name="app_subtitle">Islamic Prayer Companion</string>
 
+    <!-- Navigation -->
     <string name="nav_prayers">Prayers</string>
     <string name="nav_qibla">Qibla</string>
     <string name="nav_calendar">Hijri</string>
     <string name="nav_quran">Quran</string>
     <string name="nav_settings">Settings</string>
 
+    <!-- Content descriptions -->
     <string name="cd_app_logo">Velicham crescent moon and star emblem</string>
     <string name="cd_hero_background">Serene Islamic twilight arch</string>
     <string name="cd_select_location">Select city or detect GPS location</string>
@@ -17,16 +19,137 @@
     <string name="cd_next_day">Next day</string>
     <string name="cd_open_settings">Open settings</string>
 
+    <!-- First-launch Language Picker & Settings Language -->
+    <string name="lang_picker_title">Choose Your Languages</string>
+    <string name="lang_picker_subtitle">Choose your app interface and religious translation language independently. Original Arabic Quran, Hadith, and Duas are always preserved.</string>
+    <string name="lang_app_language_title">App language</string>
+    <string name="lang_app_language_desc">Menus, navigation, buttons, settings &amp; notification labels</string>
+    <string name="lang_translation_language_title">Translation language</string>
+    <string name="lang_translation_language_desc">Religious meanings across Quran, Hadith, Duas, Adhkar &amp; Reflections</string>
+    <string name="lang_badge_recommended">Recommended</string>
+    <string name="lang_english_recommended">English (Recommended)</string>
+    <string name="lang_change_app_language">Change app language</string>
+    <string name="lang_section_south_indian">South Indian Languages</string>
+    <string name="lang_section_other">Other Supported Languages</string>
+    <string name="lang_badge_device">Device language</string>
+    <string name="lang_action_continue">Continue</string>
+    <string name="lang_action_confirm_lang">Continue in %1$s</string>
+    <string name="settings_language_title">Language</string>
+    <string name="settings_language_subtitle">Menus, navigation, buttons, settings &amp; notification labels</string>
+    <string name="settings_language_dialog_title">Choose App Language</string>
+    <string name="settings_translation_language_dialog_title">Choose Translation Language</string>
+    <string name="settings_language_arabic_note">Original Arabic religious texts, recitation, and Adhan audio are always preserved.</string>
+    <string name="settings_show_meanings_title">Show meanings</string>
+    <string name="settings_show_meanings_subtitle">Display reviewed translations beneath Arabic text</string>
+    <string name="lang_upgrade_confirm_title">Choose your translation language</string>
+    <string name="lang_upgrade_confirm_subtitle">You previously had multiple translations enabled. Choose one preferred language for religious meanings across VELICHAM. You can change this anytime in Settings.</string>
+    <string name="lang_upgrade_other_languages">Choose another language</string>
+
+    <!-- Onboarding, Location & Permissions -->
     <string name="location_empty_title">Choose Your Location</string>
     <string name="location_empty_body">Allow GPS location access or search for your city and country to calculate accurate astronomical prayer times for your local timezone.</string>
     <string name="action_detect_gps">Detect My Location</string>
     <string name="action_search_city">Search City &amp; Country</string>
     <string name="action_retry">Retry</string>
     <string name="action_open_app_settings">App Settings</string>
-
     <string name="permission_denied_title">Location Access Declined</string>
     <string name="permission_denied_body">You can grant location permission anytime or select your city manually below.</string>
+    <string name="permission_notif_banner_daily">Allow notification permission so daily reflections appear on your lock screen.</string>
+    <string name="permission_allow">Allow</string>
 
+    <!-- Common Actions & Home -->
+    <string name="action_back">Back</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_save">Save</string>
+    <string name="action_close">Close</string>
+    <string name="home_loading_preferences">Loading preferences…</string>
+    <string name="home_detecting_location">Detecting your location and timezone…</string>
+    <string name="home_next_prayer">Next Prayer</string>
+    <string name="home_todays_prayers">Today\'s Prayers</string>
+    <string name="home_daily_reflection">Daily Reflection</string>
+    <string name="home_view_all">View All</string>
+    <string name="home_islamic_tools">Islamic Worship Tools</string>
+    <string name="home_qaza_tracker">Qaza Prayer Tracker</string>
+    <string name="home_today">Today</string>
+    <string name="tool_adhkar">Adhkar</string>
+    <string name="tool_tasbih">Tasbih</string>
+    <string name="tool_duas">Duas</string>
+    <string name="tool_ramadan">Ramadan</string>
+
+    <!-- Prayer Names -->
+    <string name="prayer_fajr">Fajr</string>
+    <string name="prayer_sunrise">Sunrise</string>
+    <string name="prayer_dhuhr">Dhuhr</string>
+    <string name="prayer_asr">Asr</string>
+    <string name="prayer_maghrib">Maghrib</string>
+    <string name="prayer_isha">Isha</string>
+
+    <!-- Settings -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_location_title">Location &amp; Timezone</string>
+    <string name="settings_no_location">No location configured yet</string>
+    <string name="settings_use_gps">Use GPS</string>
+    <string name="settings_search_city">Search City</string>
+    <string name="settings_prayer_calc_title">Prayer Calculation</string>
+    <string name="settings_auto_method">Auto-select by country</string>
+    <string name="settings_auto_method_desc">Matches regional convention automatically</string>
+    <string name="settings_calc_method">Calculation Method</string>
+    <string name="settings_asr_school">Asr Juristic Method</string>
+    <string name="settings_time_format_title">Time Format</string>
+    <string name="settings_use_24_hour">24-hour clock</string>
+
+    <!-- Daily Reflections & Translation Controls -->
+    <string name="daily_reflections_title">Daily Reflections</string>
+    <string name="daily_reflections_subtitle">%1$d authentic verses, Hadith &amp; Duas offline</string>
+    <string name="daily_reflections_verified">Verified</string>
+    <string name="filter_all">All</string>
+    <string name="filter_quran">Quran</string>
+    <string name="filter_hadith">Hadith</string>
+    <string name="filter_duas">Duas</string>
+    <string name="filter_saved">Saved</string>
+    <string name="category_quran_verse">Quran Verse</string>
+    <string name="category_hadith">Verified Hadith</string>
+    <string name="category_daily_dua">Daily Dua</string>
+    <string name="daily_notif_title">Daily Notification</string>
+    <string name="daily_notif_scheduled">Scheduled daily at %1$s</string>
+    <string name="daily_notif_disabled">Disabled</string>
+    <string name="daily_preferred_time">Preferred Time</string>
+    <string name="daily_preferred_time_desc">Tap to change daily reminder schedule</string>
+    <string name="daily_optional_translations">Translations</string>
+    <string name="daily_show_meaning_for">Show %1$s Meaning</string>
+    <string name="daily_arabic_only_hint">Arabic-only reading is active. Turn on Show meanings in Settings to display translations.</string>
+    <string name="daily_offline_library">Offline Library</string>
+    <string name="daily_empty_filter">No reflections in this filter yet.</string>
+    <string name="daily_preview_button">Preview</string>
+    <string name="daily_download_more">Download More</string>
+    <string name="daily_read_ayah">Read Ayah</string>
+    <string name="daily_todays_pick">Today\'s Pick</string>
+    <string name="daily_meaning_header">%1$s MEANING</string>
+
+    <!-- Translation Availability & Worship Screens -->
+    <string name="translation_unavailable_for_lang">Reviewed %1$s translation is not yet available for this item.</string>
+    <string name="translation_choose_available">Choose an available translation:</string>
+    <string name="translation_show_language">Show %1$s</string>
+    <string name="translation_hide_language">Hide %1$s</string>
+    <string name="translation_quran_unavailable">Reviewed %1$s Quran translation is not yet available.</string>
+    <string name="translation_quran_download_prompt">Reviewed %1$s Quran translation is available to download for offline reading.</string>
+    <string name="translation_quran_download_action">Download %1$s</string>
+    <string name="translation_quran_downloading">Downloading %1$s…</string>
+    <string name="action_open_language_library">Language Library</string>
+    <string name="meaning_toggle">Meaning</string>
+    <string name="translit_toggle">Translit</string>
+    <string name="dua_library_title">Dua Library</string>
+    <string name="dua_library_subtitle">%1$d verified offline supplications</string>
+    <string name="dua_search_hint">Search Duas, categories or references…</string>
+    <string name="adhkar_title">Adhkar</string>
+    <string name="adhkar_subtitle">Authentic Morning &amp; Evening Dhikr</string>
+    <string name="adhkar_morning">Morning</string>
+    <string name="adhkar_evening">Evening</string>
+    <string name="adhkar_alerts">Alerts</string>
+    <string name="quran_language_library_title">Language Library</string>
+    <string name="quran_language_library_subtitle">Download verified Quran translations for offline reading</string>
+
+    <!-- Notification Channels & Labels -->
     <string name="notification_channel_name">Prayer Time Alerts</string>
     <string name="notification_channel_desc">Reminders for daily Islamic prayer times</string>
     <string name="notification_channel_full_adhan_name">Full Adhan Alerts</string>
@@ -34,16 +157,99 @@
     <string name="notification_channel_short_adhan_name">Short Adhan Sounds</string>
     <string name="notification_channel_short_adhan_desc">Prayer alerts with a brief opening Adhan sound</string>
     <string name="notification_channel_pre_prayer_name">Pre-Prayer Reminders</string>
-    <string name="notification_channel_pre_prayer_desc">Early reminders 5, 10, or 15 minutes before prayer</string>
+    <string name="notification_channel_pre_prayer_desc">Early reminders 5, 10, 15, or 30 minutes before prayer</string>
     <string name="notification_channel_silent_name">Silent Prayer Alerts</string>
     <string name="notification_channel_silent_desc">Quiet visual reminders without sound or vibration</string>
     <string name="notification_channel_adhan_playback_name">Adhan Audio Playback</string>
     <string name="notification_channel_adhan_playback_desc">Active Adhan audio player with stop control</string>
     <string name="action_stop_adhan">Stop Adhan</string>
+    <string name="adhan_action_keep_listening">Keep listening</string>
+    <string name="adhan_popup_playing_label">Adhan playing</string>
+    <string name="adhan_notif_body_playing">Adhan · %1$s</string>
+    <string name="action_stop_test_adhan">Stop Test Audio</string>
+    <string name="action_dismiss_test">Dismiss Test</string>
     <string name="notification_channel_daily_reminder_name">Daily Islamic Reminders</string>
     <string name="notification_channel_daily_reminder_desc">Daily authentic Quran verses, verified Hadith, and Duas</string>
     <string name="notification_channel_prep_wudu_name">Wudu &amp; Prayer Preparation</string>
-    <string name="notification_channel_prep_wudu_desc">Independent reminders before prayer to perform Wudu and prepare</string>
+    <string name="notification_channel_prep_wudu_desc">Independent reminders before prayer to perform Wudu or prepare</string>
+    <string name="notification_channel_adhkar_name">Morning &amp; Evening Adhkar</string>
+    <string name="notification_channel_adhkar_desc">Daily reminders for Morning and Evening Adhkar remembrance</string>
+    <string name="notification_channel_ramadan_name">Ramadan Suhoor &amp; Iftar</string>
+    <string name="notification_channel_ramadan_desc">Suhoor, Iftar, and Laylat al-Qadr reminders during Ramadan</string>
+    <string name="notification_channel_jumuah_name">Jumu\'ah Khutbah Reminder</string>
+    <string name="notification_channel_jumuah_desc">Optional Friday reminder before your mosque\'s Jumu\'ah Khutbah</string>
     <string name="notification_channel_quran_media_name">Quran Recitation Player</string>
     <string name="notification_channel_quran_media_desc">Playback controls for ongoing Quran audio recitation</string>
+    <string name="notif_next_prayer_at">Next: %1$s at %2$s</string>
+    <string name="notif_next_prayer">Next: %1$s</string>
+    <string name="notif_prayer_time">Prayer time</string>
+    <string name="notif_perform_wudu">Perform Wudu</string>
+    <string name="notif_prepare">Prepare</string>
+    <string name="notif_jumuah_reminder">Jumu\'ah Reminder</string>
+    <string name="notif_preview_prefix">Preview · </string>
+
+    <!-- Widgets -->
+    <string name="widget_small_label">Next Prayer (Compact)</string>
+    <string name="widget_small_desc">Shows the next prayer name, time, and remaining countdown.</string>
+    <string name="widget_medium_label">Daily Prayers &amp; Hijri</string>
+    <string name="widget_medium_desc">Shows all five daily prayer times, next prayer highlight, and Hijri date.</string>
+    <string name="widget_large_label">Prayer Schedule &amp; Quick Access</string>
+    <string name="widget_large_desc">Full daily prayer times, countdown, Gregorian &amp; Hijri dates, location, and quick shortcuts.</string>
+
+    <!-- Unified App-Wide Sharing -->
+    <string name="share_sheet_title">Share</string>
+    <string name="share_reflection_sheet_title">Share Reflection</string>
+    <string name="share_as_image">Share as Image</string>
+    <string name="share_as_image_desc">Share a deep-emerald VELICHAM card via any installed app</string>
+    <string name="share_save_image">Save Image</string>
+    <string name="share_save_image_desc">Save this card to your gallery in Pictures/Velicham</string>
+    <string name="share_as_text">Share as Text</string>
+    <string name="share_as_text_desc">Clean readable text with Arabic, meaning, and source reference</string>
+    <string name="share_chooser_image_title">Share VELICHAM image</string>
+    <string name="share_chooser_text_title">Share from VELICHAM</string>
+    <string name="share_footer_text">Shared from VELICHAM</string>
+    <string name="share_includes_prefix">Includes %1$s</string>
+    <string name="share_button_cd">Share %1$s</string>
+    <string name="share_saved_to_gallery">Image saved to Pictures/Velicham</string>
+    <string name="share_save_failed">Could not save image. Please try again.</string>
+    <string name="share_save_permission_denied">Storage permission is required to save images on this Android version.</string>
+    <string name="share_image_export_failed">Could not prepare image for sharing. Please try again.</string>
+    <string name="share_no_app_available">No installed app is available to receive this share.</string>
+    <string name="share_action_retry">Retry</string>
+    <string name="share_category_hadith_plain">Hadith</string>
+    <string name="share_category_dua">Dua</string>
+    <!-- Populate with the confirmed public Google Play URL once live -->
+    <string name="google_play_listing_url" translatable="false"></string>
+
+    <!-- Digital Tasbih -->
+    <string name="tasbih_title">Digital Tasbih</string>
+    <string name="tasbih_subtitle">Offline Dhikr counter &amp; daily totals</string>
+    <string name="tasbih_tap_to_count">TAP TO COUNT</string>
+    <string name="tasbih_cycle_complete">CYCLE COMPLETE</string>
+    <string name="tasbih_target_format">Target %1$d</string>
+    <string name="tasbih_custom_target">Custom</string>
+    <string name="tasbih_undo">Undo</string>
+    <string name="tasbih_reset">Reset</string>
+    <string name="tasbih_today">Today</string>
+    <string name="tasbih_cycles_today">Cycles Today</string>
+    <string name="tasbih_all_time">All-Time</string>
+    <string name="tasbih_reset_dialog_title">Reset Tasbih Counter?</string>
+    <string name="tasbih_reset_dialog_message">This resets the current session counter to 0 while preserving your daily and all-time totals.</string>
+    <string name="tasbih_custom_target_title">Custom Tasbih Target</string>
+    <string name="tasbih_custom_target_hint">Repetitions (1 – 10,000)</string>
+    <string name="tasbih_haptic_intensity_label">Haptic Intensity</string>
+    <string name="tasbih_haptic_off">Off</string>
+    <string name="tasbih_haptic_light">Light</string>
+    <string name="tasbih_haptic_medium">Medium</string>
+    <string name="tasbih_haptic_strong">Strong</string>
+    <string name="tasbih_haptic_status_format">Haptics: %1$s</string>
+    <string name="tasbih_sound_cue_label">Tap Sound Cue</string>
+    <string name="tasbih_sound_off">Off</string>
+    <string name="tasbih_sound_click">Click</string>
+    <string name="tasbih_sound_bead">Bead</string>
+    <string name="tasbih_sound_status_format">Sound: %1$s</string>
+    <string name="tasbih_cycle_milestone_title">Cycle chime &amp; milestone banner</string>
+    <string name="tasbih_cycle_milestone_subtitle">Play a gentle chime (when sound is on) and summarize completed rounds</string>
+    <string name="tasbih_milestone_banner_title">Round complete · %1$d %2$s</string>
+    <string name="tasbih_milestone_banner_summary">%1$d round this session · %2$d today · %3$d dhikr today</string>
 </resources>

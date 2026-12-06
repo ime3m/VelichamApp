@@ -9,4 +9,9 @@ object VelichamRoutes {
     const val PRAYER_NOTIFICATIONS = "prayer_notifications"
     const val DAILY_REMINDERS = "daily_reminders"
     const val QAZA_TRACKER = "qaza_tracker"
+    const val ISLAMIC_TOOLS = "islamic_tools"
+    const val ADHKAR = "adhkar"
+    const val TASBIH = "tasbih"
+    const val DUA_LIBRARY = "dua_library"
+    const val RAMADAN = "ramadan"
 }

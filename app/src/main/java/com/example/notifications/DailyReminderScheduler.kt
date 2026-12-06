@@ -49,6 +49,8 @@ class DailyReminderScheduler(private val context: Context) {
         val triggerZdt = computeNextTriggerZonedDateTime(preferences, now, zone, context)
         val triggerMs = triggerZdt.toInstant().toEpochMilli()
         val existingMs = DailyReminderStateStore.scheduledTriggerEpochMs(context)
+        val useExact = canScheduleExactAlarms()
+        val prevUsedExact = DailyReminderStateStore.usedExactAlarms(context)
         val currentPending = PendingIntent.getBroadcast(
             context,
             REQUEST_CODE_DAILY_REMINDER,
@@ -58,13 +60,12 @@ class DailyReminderScheduler(private val context: Context) {
             PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
         )
 
-        if (!forceReschedule && existingMs == triggerMs && currentPending != null) {
+        if (!forceReschedule && existingMs == triggerMs && prevUsedExact == useExact && currentPending != null) {
             return
         }
 
         cancelExisting(alarmManager)
         val version = DailyReminderStateStore.nextScheduleVersion(context)
-        val useExact = canScheduleExactAlarms()
 
         val intent = Intent(context, DailyReminderReceiver::class.java).apply {
             action = DailyReminderReceiver.ACTION_DAILY_REMINDER

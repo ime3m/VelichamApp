@@ -190,7 +190,8 @@ class PrayerNotificationSchedulerTest {
             location = chennai,
             calculationMethod = CalculationMethod.KARACHI,
             asrSchool = AsrSchool.SHAFI,
-            notificationsEnabled = true
+            notificationsEnabled = true,
+            prayerAlertModes = mapOf(PrayerName.MAGHRIB to PrayerAlertMode.SILENT)
         )
         scheduler.syncSchedule(prefs, forceReschedule = true, now = now)
         val version = NotificationStateStore.currentScheduleVersion(app)
@@ -342,11 +343,14 @@ class PrayerNotificationSchedulerTest {
             isPrePrayer = false,
             nextPrayerName = "Isha",
             nextPrayerEpochMs = nowMs + Duration.ofMinutes(80).toMillis(),
-            cityLabel = "Chennai, India"
+            cityLabel = "Chennai, India",
+            nextPrayerTimeText = "7:10 PM"
         )
         assertTrue(exactCopy.title.contains("Maghrib"))
         assertTrue(exactCopy.title.contains("5:50 PM"))
-        assertTrue(exactCopy.body.contains("Isha in 1h 20m"))
+        assertTrue(exactCopy.body.contains("Next: Isha at 7:10 PM"))
+        assertTrue(exactCopy.body.contains("Chennai, India"))
+        assertFalse("Main prayer alert must not show outdated countdown", exactCopy.body.contains("in 1h"))
         assertFalse(exactCopy.showCountdownChronometer)
     }
 }

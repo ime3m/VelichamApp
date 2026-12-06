@@ -23,7 +23,8 @@ data class DailyIslamicReminder(
     val surahNumber: Int? = null,
     val ayahNumber: Int? = null,
     val isBookmarked: Boolean = false,
-    val downloadedAtMillis: Long = 0L
+    val downloadedAtMillis: Long = 0L,
+    val additionalTranslations: Map<String, String> = emptyMap()
 )
 
 data class DailyReminderPreferences(
@@ -31,7 +32,8 @@ data class DailyReminderPreferences(
     val hour: Int = 7,
     val minute: Int = 30,
     val showEnglishMeaning: Boolean = true,
-    val showMalayalamMeaning: Boolean = true
+    val showMalayalamMeaning: Boolean = true,
+    val showSelectedLanguageMeaning: Boolean = true
 ) {
     val formattedTime: String
         get() {

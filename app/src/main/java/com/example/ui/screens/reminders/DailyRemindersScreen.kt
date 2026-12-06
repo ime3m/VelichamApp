@@ -1,5 +1,7 @@
 package com.example.ui.screens.reminders
 
+import android.content.Context
+import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -21,6 +23,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -40,6 +43,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -55,8 +59,10 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -66,11 +72,23 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
+import com.example.domain.model.AppLanguage
 import com.example.domain.model.DailyIslamicReminder
 import com.example.domain.model.ReminderCategory
 import com.example.domain.model.ReminderSyncState
+import com.example.domain.model.TranslationLanguageCatalog
+import com.example.localization.ReligiousTranslationResolver
+import com.example.localization.ResolvedReflectionTranslations
+import com.example.sharing.ReflectionShareFormatter
+import com.example.sharing.ReflectionShareOptions
+import com.example.sharing.SavedGalleryImage
+import com.example.sharing.ShareLocalizationHelper
+import com.example.sharing.VelichamShareContent
+import com.example.sharing.VelichamShareContentFactory
 import com.example.ui.VelichamUiState
 import com.example.ui.components.VelichamIcons
+import com.example.ui.components.VelichamShareSheetHost
 import com.example.ui.theme.AmiriQuranFontFamily
 import com.example.ui.theme.CreamWhite
 import com.example.ui.theme.DeepEmerald
@@ -80,12 +98,19 @@ import com.example.ui.theme.WarmGold
 import com.example.ui.theme.WarmGoldBright
 import kotlinx.coroutines.launch
 
-private enum class ReminderLibraryFilter(val label: String) {
-    ALL("All"),
-    QURAN("Quran"),
-    HADITH("Hadith"),
-    DUA("Duas"),
-    SAVED("Saved")
+private enum class ReminderLibraryFilter(val labelRes: Int) {
+    ALL(R.string.filter_all),
+    QURAN(R.string.filter_quran),
+    HADITH(R.string.filter_hadith),
+    DUA(R.string.filter_duas),
+    SAVED(R.string.filter_saved)
+}
+
+@Composable
+private fun ReminderCategory.localizedDisplayName(): String = when (this) {
+    ReminderCategory.QURAN_VERSE -> stringResource(R.string.category_quran_verse)
+    ReminderCategory.HADITH -> stringResource(R.string.category_hadith)
+    ReminderCategory.DAILY_DUA -> stringResource(R.string.category_daily_dua)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -95,15 +120,18 @@ fun DailyRemindersScreen(
     onBack: () -> Unit,
     onToggleDailyReminder: (Boolean) -> Unit,
     onSetReminderTime: (hour: Int, minute: Int) -> Unit,
-    onToggleShowEnglish: (Boolean) -> Unit,
-    onToggleShowMalayalam: (Boolean) -> Unit,
     onToggleBookmark: (String) -> Unit,
     onSyncMoreReminders: () -> Unit,
     onSendTestReminder: () -> Unit,
     onRequestNotificationPermission: () -> Unit,
     onOpenQuranVerse: (surahNumber: Int, ayahNumber: Int) -> Unit,
+    onLaunchShareIntent: ((Intent) -> Unit)? = null,
+    onSaveImageOverride: (suspend (Context, VelichamShareContent) -> SavedGalleryImage)? = null,
     modifier: Modifier = Modifier
 ) {
+    val appLanguage = uiState.preferences.appLanguage
+    val translationLanguage = uiState.preferences.translationLanguage
+    val showMeanings = uiState.preferences.showMeanings
     val dailyPrefs = uiState.preferences.dailyReminder
     val reminders = uiState.allReminders
     val todayReminder = uiState.todayReminder ?: reminders.firstOrNull()
@@ -114,10 +142,35 @@ fun DailyRemindersScreen(
     var selectedFilter by remember { mutableStateOf(ReminderLibraryFilter.ALL) }
     var showTimePickerDialog by remember { mutableStateOf(false) }
     var copiedBannerId by remember { mutableStateOf<String?>(null) }
+    var shareTargetReminderId by remember { mutableStateOf<String?>(null) }
+    var shareTargetFallback by remember { mutableStateOf<DailyIslamicReminder?>(null) }
 
+    val activeShareReminder = remember(shareTargetReminderId, shareTargetFallback, reminders) {
+        val targetId = shareTargetReminderId ?: return@remember null
+        reminders.firstOrNull { it.id == targetId } ?: shareTargetFallback
+    }
+
+    val context = LocalContext.current
     val clipboardManager = LocalClipboardManager.current
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
+
+    val openShareSheet: (DailyIslamicReminder) -> Unit = { target ->
+        shareTargetReminderId = target.id
+        shareTargetFallback = target
+    }
+
+    val activeShareContent = remember(activeShareReminder, appLanguage, translationLanguage, showMeanings) {
+        activeShareReminder?.let { target ->
+            VelichamShareContentFactory.fromDailyReminder(
+                context = context,
+                reminder = target,
+                appLanguage = appLanguage,
+                translationLanguage = translationLanguage,
+                showMeanings = showMeanings
+            )
+        }
+    }
 
     val filteredLibrary = remember(reminders, selectedFilter) {
         when (selectedFilter) {
@@ -160,19 +213,19 @@ fun DailyRemindersScreen(
                     ) {
                         Icon(
                             imageVector = VelichamIcons.ArrowLeft,
-                            contentDescription = "Back",
+                            contentDescription = stringResource(R.string.action_back),
                             modifier = Modifier.size(20.dp)
                         )
                     }
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "Daily Reflections",
+                            text = stringResource(R.string.daily_reflections_title),
                             style = MaterialTheme.typography.headlineSmall,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
-                            text = "${reminders.size} authentic verses, Hadith & Duas offline",
+                            text = stringResource(R.string.daily_reflections_subtitle, reminders.size),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -194,7 +247,7 @@ fun DailyRemindersScreen(
                             )
                             Spacer(modifier = Modifier.width(4.dp))
                             Text(
-                                text = "Verified",
+                                text = stringResource(R.string.daily_reflections_verified),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.primary
                             )
@@ -208,7 +261,8 @@ fun DailyRemindersScreen(
                 state = listState,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .weight(1f),
+                    .weight(1f)
+                    .testTag("daily_reminders_lazy_column"),
                 contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 16.dp, bottom = bottomPad),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
@@ -216,31 +270,39 @@ fun DailyRemindersScreen(
                 if (featuredReminder != null) {
                     item(key = "featured_${featuredReminder.id}") {
                         val isTodayFeatured = todayReminder?.id == featuredReminder.id
+                        val featuredResolved = remember(featuredReminder, translationLanguage, showMeanings) {
+                            ReligiousTranslationResolver.resolveDailyReflection(
+                                reminder = featuredReminder,
+                                translationLanguage = translationLanguage,
+                                showMeanings = showMeanings
+                            )
+                        }
                         FeaturedReminderHeroCard(
                             reminder = featuredReminder,
                             isTodayEntry = isTodayFeatured,
-                            showEnglish = dailyPrefs.showEnglishMeaning,
-                            showMalayalam = dailyPrefs.showMalayalamMeaning,
+                            appLanguage = appLanguage,
+                            showMeanings = showMeanings,
+                            resolvedTranslations = featuredResolved,
                             justCopied = copiedBannerId == featuredReminder.id,
                             onResetToToday = { selectedReminderId = null },
                             onToggleBookmark = { onToggleBookmark(featuredReminder.id) },
+                            onShare = { openShareSheet(featuredReminder) },
                             onCopy = {
-                                val sb = StringBuilder().apply {
-                                    appendLine(featuredReminder.title)
-                                    appendLine()
-                                    appendLine(featuredReminder.arabicText)
-                                    if (dailyPrefs.showEnglishMeaning && featuredReminder.englishMeaning.isNotBlank()) {
-                                        appendLine()
-                                        appendLine(featuredReminder.englishMeaning)
-                                    }
-                                    if (dailyPrefs.showMalayalamMeaning && featuredReminder.malayalamMeaning.isNotBlank()) {
-                                        appendLine()
-                                        appendLine(featuredReminder.malayalamMeaning)
-                                    }
-                                    appendLine()
-                                    append("— ${featuredReminder.sourceReference}")
-                                }
-                                clipboardManager.setText(AnnotatedString(sb.toString()))
+                                val text = ReflectionShareFormatter.formatAsPlainText(
+                                    reminder = featuredReminder,
+                                    options = ReflectionShareOptions(
+                                        includeEnglish = featuredResolved.visibleTranslations.any {
+                                            it.language == TranslationLanguageCatalog.ENGLISH
+                                        },
+                                        includeMalayalam = featuredResolved.visibleTranslations.any {
+                                            it.language == TranslationLanguageCatalog.MALAYALAM
+                                        },
+                                        visibleTranslations = featuredResolved.visibleTranslations,
+                                        appLanguage = appLanguage
+                                    ),
+                                    context = context
+                                )
+                                clipboardManager.setText(AnnotatedString(text))
                                 copiedBannerId = featuredReminder.id
                             },
                             onOpenInQuran = if (featuredReminder.surahNumber != null && featuredReminder.ayahNumber != null) {
@@ -252,19 +314,15 @@ fun DailyRemindersScreen(
                     }
                 }
 
-                // 2. Notification & Display Preferences Card
+                // 2. Notification Preferences Card
                 item(key = "preferences_card") {
                     ReminderPreferencesCard(
                         enabled = dailyPrefs.enabled,
                         formattedTime = dailyPrefs.formattedTime,
-                        showEnglish = dailyPrefs.showEnglishMeaning,
-                        showMalayalam = dailyPrefs.showMalayalamMeaning,
                         hasNotificationPermission = uiState.notificationHealth.hasNotificationPermission,
                         syncState = uiState.reminderSyncState,
                         onToggleEnabled = onToggleDailyReminder,
                         onPickTime = { showTimePickerDialog = true },
-                        onToggleShowEnglish = onToggleShowEnglish,
-                        onToggleShowMalayalam = onToggleShowMalayalam,
                         onRequestPermission = onRequestNotificationPermission,
                         onSendTest = onSendTestReminder,
                         onSyncMore = onSyncMoreReminders
@@ -275,7 +333,7 @@ fun DailyRemindersScreen(
                 item(key = "library_header") {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text(
-                            text = "Offline Library",
+                            text = stringResource(R.string.daily_offline_library),
                             style = MaterialTheme.typography.titleLarge,
                             color = MaterialTheme.colorScheme.onBackground
                         )
@@ -301,7 +359,7 @@ fun DailyRemindersScreen(
                                         .testTag("reminder_filter_${filter.name.lowercase()}")
                                 ) {
                                     Text(
-                                        text = filter.label,
+                                        text = stringResource(filter.labelRes),
                                         style = MaterialTheme.typography.labelLarge,
                                         color = if (selected) WarmGoldBright else MaterialTheme.colorScheme.onSurface,
                                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
@@ -320,7 +378,7 @@ fun DailyRemindersScreen(
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Text(
-                                text = "No reflections in this filter yet.",
+                                text = stringResource(R.string.daily_empty_filter),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.padding(20.dp)
@@ -330,21 +388,41 @@ fun DailyRemindersScreen(
                 } else {
                     items(filteredLibrary, key = { it.id }) { item ->
                         val isCurrentlyViewing = featuredReminder?.id == item.id
+                        val rowResolved = remember(item, translationLanguage, showMeanings) {
+                            ReligiousTranslationResolver.resolveDailyReflection(
+                                reminder = item,
+                                translationLanguage = translationLanguage,
+                                showMeanings = showMeanings
+                            )
+                        }
                         ReminderLibraryRowCard(
                             reminder = item,
+                            appLanguage = appLanguage,
                             isSelected = isCurrentlyViewing,
-                            showEnglish = dailyPrefs.showEnglishMeaning,
-                            showMalayalam = dailyPrefs.showMalayalamMeaning,
+                            previewTranslation = rowResolved.visibleTranslations.firstOrNull()?.text,
                             onSelect = {
                                 selectedReminderId = item.id
                                 scope.launch { listState.animateScrollToItem(0) }
                             },
-                            onToggleBookmark = { onToggleBookmark(item.id) }
+                            onToggleBookmark = { onToggleBookmark(item.id) },
+                            onShare = { openShareSheet(item) }
                         )
                     }
                 }
             }
         }
+
+        VelichamShareSheetHost(
+            activeContent = activeShareContent,
+            onDismiss = {
+                shareTargetReminderId = null
+                shareTargetFallback = null
+            },
+            sheetTestTag = "reflection_share_bottom_sheet",
+            onLaunchShareIntent = onLaunchShareIntent,
+            onSaveImageOverride = onSaveImageOverride,
+            modifier = Modifier.align(Alignment.BottomCenter)
+        )
     }
 
     if (showTimePickerDialog) {
@@ -395,11 +473,13 @@ fun DailyRemindersScreen(
 private fun FeaturedReminderHeroCard(
     reminder: DailyIslamicReminder,
     isTodayEntry: Boolean,
-    showEnglish: Boolean,
-    showMalayalam: Boolean,
+    appLanguage: AppLanguage,
+    showMeanings: Boolean,
+    resolvedTranslations: ResolvedReflectionTranslations,
     justCopied: Boolean,
     onResetToToday: () -> Unit,
     onToggleBookmark: () -> Unit,
+    onShare: () -> Unit,
     onCopy: () -> Unit,
     onOpenInQuran: (() -> Unit)?
 ) {
@@ -436,12 +516,19 @@ private fun FeaturedReminderHeroCard(
                         color = WarmGold.copy(alpha = 0.22f),
                         shape = RoundedCornerShape(50)
                     ) {
+                        val badgeLabel = reminder.category.localizedDisplayName()
                         Text(
-                            text = if (isTodayEntry) "TODAY · ${reminder.category.badgeLabel.uppercase()}" else reminder.category.badgeLabel.uppercase(),
+                            text = if (isTodayEntry) {
+                                "${stringResource(R.string.home_today)} · $badgeLabel"
+                            } else {
+                                badgeLabel
+                            },
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
-                            letterSpacing = 0.8.sp,
+                            letterSpacing = 0.6.sp,
                             color = WarmGoldBright,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                         )
                     }
@@ -454,7 +541,7 @@ private fun FeaturedReminderHeroCard(
                                 .clickable(onClick = onResetToToday)
                         ) {
                             Text(
-                                text = "Today's Pick",
+                                text = stringResource(R.string.daily_todays_pick),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = CreamWhite,
                                 modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
@@ -466,7 +553,9 @@ private fun FeaturedReminderHeroCard(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     IconButton(
                         onClick = onCopy,
-                        modifier = Modifier.size(38.dp)
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .size(40.dp)
                     ) {
                         Icon(
                             imageVector = if (justCopied) VelichamIcons.Check else VelichamIcons.Copy,
@@ -476,9 +565,24 @@ private fun FeaturedReminderHeroCard(
                         )
                     }
                     IconButton(
+                        onClick = onShare,
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .size(40.dp)
+                            .testTag("featured_reminder_share_button")
+                    ) {
+                        Icon(
+                            imageVector = VelichamIcons.Share,
+                            contentDescription = stringResource(R.string.share_button_cd, reminder.title),
+                            tint = CreamWhite.copy(alpha = 0.9f),
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                    IconButton(
                         onClick = onToggleBookmark,
                         modifier = Modifier
-                            .size(38.dp)
+                            .minimumInteractiveComponentSize()
+                            .size(40.dp)
                             .testTag("featured_reminder_bookmark_button")
                     ) {
                         Icon(
@@ -493,8 +597,9 @@ private fun FeaturedReminderHeroCard(
 
             Spacer(modifier = Modifier.height(10.dp))
 
+            val displayTitle = ShareLocalizationHelper.resolveReminderDisplayTitle(reminder, appLanguage)
             Text(
-                text = reminder.title,
+                text = displayTitle,
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
                 color = CreamWhite
@@ -502,7 +607,7 @@ private fun FeaturedReminderHeroCard(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // Authentic Original Arabic Text
+            // Authentic Original Arabic Text — always preserved verbatim with diacritics in RTL
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                 Text(
                     text = reminder.arabicText,
@@ -521,60 +626,71 @@ private fun FeaturedReminderHeroCard(
                 )
             }
 
-            if (showEnglish && reminder.englishMeaning.isNotBlank()) {
+            // Visible reviewed translations (in selected-language priority order, never duplicated)
+            val context = LocalContext.current
+            resolvedTranslations.visibleTranslations.forEachIndexed { idx, translation ->
                 Spacer(modifier = Modifier.height(14.dp))
-                HorizontalDivider(
-                    thickness = 0.5.dp,
-                    color = CreamWhite.copy(alpha = 0.16f)
-                )
-                Spacer(modifier = Modifier.height(12.dp))
-                Text(
-                    text = "ENGLISH MEANING",
-                    style = MaterialTheme.typography.labelSmall,
-                    letterSpacing = 1.sp,
-                    color = WarmGoldBright
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = reminder.englishMeaning,
-                    style = MaterialTheme.typography.bodyLarge,
-                    lineHeight = 23.sp,
-                    color = CreamWhite.copy(alpha = 0.92f),
-                    modifier = Modifier.testTag("featured_reminder_english")
-                )
-            }
-
-            if (showMalayalam && reminder.malayalamMeaning.isNotBlank()) {
-                Spacer(modifier = Modifier.height(14.dp))
-                if (!showEnglish) {
+                if (idx == 0) {
                     HorizontalDivider(
                         thickness = 0.5.dp,
                         color = CreamWhite.copy(alpha = 0.16f)
                     )
                     Spacer(modifier = Modifier.height(12.dp))
                 }
+                val headerLabel = ShareLocalizationHelper.resolveMeaningHeading(
+                    context = context,
+                    translationLanguage = translation.language,
+                    appLanguage = appLanguage
+                )
                 Text(
-                    text = "MALAYALAM MEANING",
+                    text = headerLabel,
                     style = MaterialTheme.typography.labelSmall,
-                    letterSpacing = 1.sp,
+                    letterSpacing = 0.8.sp,
                     color = WarmGoldBright
                 )
                 Spacer(modifier = Modifier.height(4.dp))
+                val itemTag = when (translation.language.code) {
+                    "en" -> "featured_reminder_english"
+                    "ml" -> "featured_reminder_malayalam"
+                    else -> "featured_reminder_${translation.language.code}"
+                }
                 Text(
-                    text = reminder.malayalamMeaning,
+                    text = translation.text,
                     style = MaterialTheme.typography.bodyLarge,
-                    lineHeight = 24.sp,
+                    lineHeight = if (translation.language.requiresSystemScriptTypeface) 24.sp else 23.sp,
                     color = CreamWhite.copy(alpha = 0.92f),
-                    modifier = Modifier.testTag("featured_reminder_malayalam")
+                    modifier = Modifier.testTag(itemTag)
                 )
             }
 
-            if (!showEnglish && !showMalayalam) {
+            // Brief localized availability notice when a reviewed translation is not yet available
+            val unavailableLang = resolvedTranslations.unavailableSelectedLanguage
+            if (unavailableLang != null) {
+                Spacer(modifier = Modifier.height(14.dp))
+                Surface(
+                    color = CreamWhite.copy(alpha = 0.10f),
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("reflection_translation_unavailable_notice")
+                ) {
+                    Text(
+                        text = stringResource(
+                            R.string.translation_unavailable_for_lang,
+                            unavailableLang.nativeName
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = CreamWhite.copy(alpha = 0.88f),
+                        modifier = Modifier.padding(12.dp)
+                    )
+                }
+            } else if (!showMeanings && resolvedTranslations.visibleTranslations.isEmpty()) {
                 Spacer(modifier = Modifier.height(10.dp))
                 Text(
-                    text = "Arabic-only display enabled. Toggle English or Malayalam meanings below.",
+                    text = stringResource(R.string.daily_arabic_only_hint),
                     style = MaterialTheme.typography.labelMedium,
-                    color = CreamWhite.copy(alpha = 0.65f)
+                    color = CreamWhite.copy(alpha = 0.68f),
+                    modifier = Modifier.testTag("reflection_arabic_only_hint")
                 )
             }
 
@@ -629,7 +745,7 @@ private fun FeaturedReminderHeroCard(
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = "Read Ayah",
+                                text = stringResource(R.string.daily_read_ayah),
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = DeepEmeraldDark
@@ -646,14 +762,10 @@ private fun FeaturedReminderHeroCard(
 private fun ReminderPreferencesCard(
     enabled: Boolean,
     formattedTime: String,
-    showEnglish: Boolean,
-    showMalayalam: Boolean,
     hasNotificationPermission: Boolean,
     syncState: ReminderSyncState,
     onToggleEnabled: (Boolean) -> Unit,
     onPickTime: () -> Unit,
-    onToggleShowEnglish: (Boolean) -> Unit,
-    onToggleShowMalayalam: (Boolean) -> Unit,
     onRequestPermission: () -> Unit,
     onSendTest: () -> Unit,
     onSyncMore: () -> Unit
@@ -694,13 +806,17 @@ private fun ReminderPreferencesCard(
                     Spacer(modifier = Modifier.width(12.dp))
                     Column {
                         Text(
-                            text = "Daily Notification",
+                            text = stringResource(R.string.daily_notif_title),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
-                            text = if (enabled) "Scheduled daily at $formattedTime" else "Disabled",
+                            text = if (enabled) {
+                                stringResource(R.string.daily_notif_scheduled, formattedTime)
+                            } else {
+                                stringResource(R.string.daily_notif_disabled)
+                            },
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -726,14 +842,14 @@ private fun ReminderPreferencesCard(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Text(
-                            text = "Allow notification permission so daily reflections appear on your lock screen.",
+                            text = stringResource(R.string.permission_notif_banner_daily),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSecondaryContainer,
                             modifier = Modifier.weight(1f)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         TextButton(onClick = onRequestPermission) {
-                            Text("Allow")
+                            Text(stringResource(R.string.permission_allow))
                         }
                     }
                 }
@@ -768,12 +884,12 @@ private fun ReminderPreferencesCard(
                     Spacer(modifier = Modifier.width(10.dp))
                     Column {
                         Text(
-                            text = "Preferred Time",
+                            text = stringResource(R.string.daily_preferred_time),
                             style = MaterialTheme.typography.titleSmall,
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
-                            text = "Tap to change daily reminder schedule",
+                            text = stringResource(R.string.daily_preferred_time_desc),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -799,52 +915,6 @@ private fun ReminderPreferencesCard(
 
             Spacer(modifier = Modifier.height(14.dp))
 
-            Text(
-                text = "Optional Translations",
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            Spacer(modifier = Modifier.height(6.dp))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "Show English Meaning",
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Switch(
-                    checked = showEnglish,
-                    onCheckedChange = onToggleShowEnglish,
-                    modifier = Modifier.testTag("daily_reminder_english_switch")
-                )
-            }
-            HorizontalDivider(
-                thickness = 0.5.dp,
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
-            )
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "Show Malayalam Meaning",
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Switch(
-                    checked = showMalayalam,
-                    onCheckedChange = onToggleShowMalayalam,
-                    modifier = Modifier.testTag("daily_reminder_malayalam_switch")
-                )
-            }
-
-            Spacer(modifier = Modifier.height(14.dp))
-
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -862,7 +932,7 @@ private fun ReminderPreferencesCard(
                         modifier = Modifier.size(16.dp)
                     )
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("Preview", maxLines = 1)
+                    Text(stringResource(R.string.daily_preview_button), maxLines = 1)
                 }
 
                 Button(
@@ -887,7 +957,7 @@ private fun ReminderPreferencesCard(
                         )
                     }
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("Download More", maxLines = 1)
+                    Text(stringResource(R.string.daily_download_more), maxLines = 1)
                 }
             }
 
@@ -921,12 +991,14 @@ private fun ReminderPreferencesCard(
 @Composable
 private fun ReminderLibraryRowCard(
     reminder: DailyIslamicReminder,
+    appLanguage: AppLanguage,
     isSelected: Boolean,
-    showEnglish: Boolean,
-    showMalayalam: Boolean,
+    previewTranslation: String?,
     onSelect: () -> Unit,
-    onToggleBookmark: () -> Unit
+    onToggleBookmark: () -> Unit,
+    onShare: () -> Unit
 ) {
+    val displayTitle = ShareLocalizationHelper.resolveReminderDisplayTitle(reminder, appLanguage)
     val shape = RoundedCornerShape(20.dp)
     Surface(
         shape = shape,
@@ -957,7 +1029,7 @@ private fun ReminderLibraryRowCard(
                     shape = RoundedCornerShape(50)
                 ) {
                     Text(
-                        text = reminder.category.badgeLabel,
+                        text = reminder.category.localizedDisplayName(),
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.primary,
@@ -965,23 +1037,42 @@ private fun ReminderLibraryRowCard(
                     )
                 }
 
-                IconButton(
-                    onClick = onToggleBookmark,
-                    modifier = Modifier.size(34.dp)
-                ) {
-                    Icon(
-                        imageVector = if (reminder.isBookmarked) VelichamIcons.BookmarkFilled else VelichamIcons.Bookmark,
-                        contentDescription = if (reminder.isBookmarked) "Remove bookmark" else "Bookmark",
-                        tint = if (reminder.isBookmarked) WarmGold else MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(16.dp)
-                    )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(
+                        onClick = onShare,
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .size(38.dp)
+                            .testTag("reminder_library_share_${reminder.id}")
+                    ) {
+                        Icon(
+                            imageVector = VelichamIcons.Share,
+                            contentDescription = stringResource(R.string.share_button_cd, displayTitle),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                    IconButton(
+                        onClick = onToggleBookmark,
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .size(38.dp)
+                            .testTag("reminder_library_bookmark_${reminder.id}")
+                    ) {
+                        Icon(
+                            imageVector = if (reminder.isBookmarked) VelichamIcons.BookmarkFilled else VelichamIcons.Bookmark,
+                            contentDescription = if (reminder.isBookmarked) "Remove bookmark" else "Bookmark",
+                            tint = if (reminder.isBookmarked) WarmGold else MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
                 }
             }
 
             Spacer(modifier = Modifier.height(6.dp))
 
             Text(
-                text = reminder.title,
+                text = displayTitle,
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurface
@@ -1006,12 +1097,7 @@ private fun ReminderLibraryRowCard(
                 )
             }
 
-            val previewTranslation = when {
-                showEnglish && reminder.englishMeaning.isNotBlank() -> reminder.englishMeaning
-                showMalayalam && reminder.malayalamMeaning.isNotBlank() -> reminder.malayalamMeaning
-                else -> null
-            }
-            if (previewTranslation != null) {
+            if (!previewTranslation.isNullOrBlank()) {
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
                     text = previewTranslation,

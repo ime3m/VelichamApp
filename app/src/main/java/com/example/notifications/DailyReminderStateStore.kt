@@ -1,6 +1,8 @@
 package com.example.notifications
 
 import android.content.Context
+import android.content.SharedPreferences
+import android.os.Build
 import com.example.domain.model.DailyReminderPreferences
 
 object DailyReminderStateStore {
@@ -18,8 +20,27 @@ object DailyReminderStateStore {
     private const val KEY_USED_EXACT = "used_exact"
     private const val KEY_LAST_SYNC_REASON = "last_sync_reason"
 
+    @Volatile
+    private var migratedToDeviceProtected = false
+
+    private fun prefs(context: Context): SharedPreferences {
+        val appContext = context.applicationContext ?: context
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            val deContext = appContext.createDeviceProtectedStorageContext()
+            if (!migratedToDeviceProtected && NotificationStateStore.isUserUnlocked(appContext)) {
+                val dePrefs = deContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                if (!dePrefs.getBoolean(KEY_HAS_SNAPSHOT, false)) {
+                    runCatching { deContext.moveSharedPreferencesFrom(appContext, PREFS_NAME) }
+                }
+                migratedToDeviceProtected = true
+            }
+            return deContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        }
+        return appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    }
+
     fun savePreferencesSnapshot(context: Context, prefs: DailyReminderPreferences) {
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs(context)
             .edit()
             .putBoolean(KEY_HAS_SNAPSHOT, true)
             .putBoolean(KEY_ENABLED, prefs.enabled)
@@ -31,7 +52,7 @@ object DailyReminderStateStore {
     }
 
     fun loadPreferencesSnapshot(context: Context): DailyReminderPreferences? {
-        val sp = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val sp = prefs(context)
         if (!sp.getBoolean(KEY_HAS_SNAPSHOT, false)) return null
         return DailyReminderPreferences(
             enabled = sp.getBoolean(KEY_ENABLED, false),
@@ -43,15 +64,14 @@ object DailyReminderStateStore {
     }
 
     fun nextScheduleVersion(context: Context): Long {
-        val sp = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val sp = prefs(context)
         val next = sp.getLong(KEY_SCHEDULE_VERSION, 0L) + 1L
         sp.edit().putLong(KEY_SCHEDULE_VERSION, next).apply()
         return next
     }
 
     fun currentScheduleVersion(context: Context): Long =
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .getLong(KEY_SCHEDULE_VERSION, 0L)
+        prefs(context).getLong(KEY_SCHEDULE_VERSION, 0L)
 
     fun saveScheduledMetadata(
         context: Context,
@@ -59,7 +79,7 @@ object DailyReminderStateStore {
         usedExact: Boolean,
         reason: String
     ) {
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs(context)
             .edit()
             .putLong(KEY_TRIGGER_EPOCH_MS, triggerEpochMs)
             .putBoolean(KEY_USED_EXACT, usedExact)
@@ -68,24 +88,26 @@ object DailyReminderStateStore {
     }
 
     fun scheduledTriggerEpochMs(context: Context): Long =
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .getLong(KEY_TRIGGER_EPOCH_MS, 0L)
+        prefs(context).getLong(KEY_TRIGGER_EPOCH_MS, 0L)
+
+    fun usedExactAlarms(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_USED_EXACT, false)
 
     fun markDeliveredForDate(context: Context, localDateKey: String) {
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs(context)
             .edit()
             .putString(KEY_LAST_DELIVERED_DATE, localDateKey)
             .apply()
     }
 
     fun wasDeliveredForDate(context: Context, localDateKey: String): Boolean {
-        val stored = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .getString(KEY_LAST_DELIVERED_DATE, null)
+        val stored = prefs(context).getString(KEY_LAST_DELIVERED_DATE, null)
         return stored == localDateKey
     }
 
     fun clearAllForTesting(context: Context) {
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        migratedToDeviceProtected = false
+        prefs(context)
             .edit()
             .clear()
             .commit()

@@ -12,6 +12,7 @@ import com.example.data.quran.QuranRepository
 import com.example.data.reminders.DailyReminderRepository
 import com.example.domain.model.DailyReminderPreferences
 import com.example.domain.model.ReminderCategory
+import com.example.localization.AppLocaleManager
 import com.example.notifications.DailyReminderReceiver
 import com.example.notifications.DailyReminderScheduler
 import com.example.notifications.DailyReminderStateStore
@@ -46,6 +47,7 @@ class DailyReminderTest {
     fun setUp() {
         app = ApplicationProvider.getApplicationContext()
         DailyReminderStateStore.clearAllForTesting(app)
+        AppLocaleManager.clearForTesting(app)
         repository = DailyReminderRepository(app)
         scheduler = DailyReminderScheduler(app)
         shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)

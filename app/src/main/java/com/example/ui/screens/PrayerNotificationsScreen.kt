@@ -43,6 +43,10 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -52,7 +56,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -60,15 +63,18 @@ import androidx.compose.ui.unit.sp
 import com.example.domain.model.AdhanSound
 import com.example.domain.model.PrayerAlertMode
 import com.example.domain.model.PrayerName
+import com.example.domain.model.PrepReminderStyle
+import com.example.notifications.ActiveAdhanPlayback
 import com.example.notifications.AdhanSoundHelper
 import com.example.notifications.AudioAllowanceReason
+import com.example.notifications.PrayerChannelsHealth
+import com.example.notifications.TestNotificationBlockReason
+import com.example.ui.TestNotificationFeedback
 import com.example.ui.VelichamUiState
 import com.example.ui.components.VelichamIcons
 import com.example.ui.theme.CreamWhite
 import com.example.ui.theme.DeepEmerald
 import com.example.ui.theme.DeepEmeraldDark
-import com.example.ui.theme.EmeraldContainer
-import com.example.ui.theme.PlusJakartaSansFontFamily
 import com.example.ui.theme.WarmGold
 import com.example.ui.theme.WarmGoldBright
 import java.time.Duration
@@ -84,11 +90,14 @@ fun PrayerNotificationsScreen(
     onOpenLocationPicker: () -> Unit,
     onToggleMasterNotifications: (Boolean) -> Unit,
     onRequestNotificationPermission: () -> Unit,
+    onOpenNotificationSettings: () -> Unit = {},
+    onOpenChannelSettings: (String?) -> Unit = {},
     onOpenExactAlarmSettings: () -> Unit,
     onOpenBatterySettings: () -> Unit,
     onOpenAppSettings: () -> Unit,
     onSelectLeadMinutes: (Int) -> Unit,
     onSelectAdhanSound: (AdhanSound) -> Unit,
+    onSelectPrayerAdhanSound: (PrayerName, AdhanSound) -> Unit = { _, _ -> },
     onToggleAdhanPreview: (AdhanSound, Boolean) -> Unit,
     onStopAdhanPreview: () -> Unit,
     onTogglePrayerNotification: (PrayerName, Boolean) -> Unit,
@@ -97,11 +106,19 @@ fun PrayerNotificationsScreen(
     onToggleRespectDnd: (Boolean) -> Unit,
     onResyncSchedule: () -> Unit,
     onSendTestNotification: () -> Unit,
+    onSendTestPrayerNotification: (PrayerName) -> Unit = { onSendTestNotification() },
+    onStopTestAudio: () -> Unit = {},
+    onDismissTestFeedback: () -> Unit = {},
     onTogglePrepReminder: (Boolean) -> Unit = {},
     onTogglePrepPrayer: (PrayerName, Boolean) -> Unit = { _, _ -> },
     onSetPrepPrayerMinutes: (PrayerName, Int) -> Unit = { _, _ -> },
     onSetAllPrepMinutes: (Int) -> Unit = {},
+    onSelectPrepStyle: (PrepReminderStyle) -> Unit = {},
     onSendTestPrepNotification: () -> Unit = {},
+    onToggleJumuahReminder: (Boolean) -> Unit = {},
+    onSetJumuahKhutbahTime: (Int, Int) -> Unit = { _, _ -> },
+    onSetJumuahMinutesBefore: (Int) -> Unit = {},
+    onSendTestJumuahNotification: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     BackHandler(onBack = onBack)
@@ -112,6 +129,7 @@ fun PrayerNotificationsScreen(
     val prefs = uiState.preferences
     val health = uiState.notificationHealth
     val location = prefs.location
+    var activePickerPrayer by remember { mutableStateOf<PrayerName?>(null) }
     val timeFormatter = DateTimeFormatter.ofPattern(
         if (prefs.use24HourFormat) "HH:mm" else "h:mm a",
         Locale.ENGLISH
@@ -151,18 +169,21 @@ fun PrayerNotificationsScreen(
             PermissionsReliabilityCard(
                 notificationsEnabled = prefs.notificationsEnabled,
                 hasNotifPerm = health.hasNotificationPermission,
+                channelsHealth = health.channelsHealth,
                 canExactAlarm = health.canScheduleExactAlarms,
                 ignoringBattery = health.isIgnoringBatteryOptimizations,
                 audioReason = health.audioAllowanceReason,
                 respectDnd = prefs.respectDndAndSilentMode,
                 onRequestNotificationPermission = onRequestNotificationPermission,
+                onOpenNotificationSettings = onOpenNotificationSettings,
+                onOpenChannelSettings = onOpenChannelSettings,
                 onOpenAppSettings = onOpenAppSettings,
                 onOpenExactAlarmSettings = onOpenExactAlarmSettings,
                 onOpenBatterySettings = onOpenBatterySettings,
                 onToggleRespectDnd = onToggleRespectDnd
             )
 
-            // Pre-Prayer Reminder Timing (Off, 5, 10, 15 min)
+            // Pre-Prayer Reminder Timing (Off, 5, 10, 15, 30 min)
             NotifSectionCard(
                 icon = VelichamIcons.Clock,
                 title = "Pre-Prayer Reminder",
@@ -170,9 +191,9 @@ fun PrayerNotificationsScreen(
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    listOf(0, 5, 10, 15).forEach { minutes ->
+                    listOf(0, 5, 10, 15, 30).forEach { minutes ->
                         val selected = prefs.notificationMinutesBefore == minutes
                         val chipShape = RoundedCornerShape(16.dp)
                         Surface(
@@ -282,6 +303,63 @@ fun PrayerNotificationsScreen(
                         thickness = 0.5.dp,
                         color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
                     )
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    Text(
+                        text = "Preparation Reminder Style",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        PrepReminderStyle.entries.forEach { style ->
+                            val selected = prefs.prepReminderStyle == style
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = if (selected) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
+                                },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .minimumInteractiveComponentSize()
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .clickable { onSelectPrepStyle(style) }
+                                    .testTag("prep_style_${style.name.lowercase()}")
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally
+                                ) {
+                                    Text(
+                                        text = style.displayName,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = if (selected) {
+                                            MaterialTheme.colorScheme.onPrimary
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurface
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    val hasConflictShift = health.scheduleSnapshot.scheduledAlerts.any { it.isPrepConflictAdjusted }
+                    if (hasConflictShift) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            text = "Smart overlap guard active: preparation alerts matching your pre-prayer timing are shifted 5 minutes earlier so alerts never collide.",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+
                     Spacer(modifier = Modifier.height(12.dp))
 
                     Text(
@@ -409,44 +487,11 @@ fun PrayerNotificationsScreen(
                 }
             }
 
-            // Adhan Sound Selection & Live Preview Card
-            NotifSectionCard(
-                icon = VelichamIcons.Volume2,
-                title = "Adhan Reciter & Sound",
-                subtitle = "100% offline audio · Preview short chime or full Adhan"
-            ) {
-                AdhanSound.entries.forEachIndexed { idx, sound ->
-                    val isSelected = prefs.selectedAdhanSound == sound
-                    val isPlayingShort = uiState.adhanPreviewState.activeSound == sound &&
-                        !uiState.adhanPreviewState.isFullPreview
-                    val isPlayingFull = uiState.adhanPreviewState.activeSound == sound &&
-                        uiState.adhanPreviewState.isFullPreview
-
-                    AdhanSoundRow(
-                        sound = sound,
-                        isSelected = isSelected,
-                        isPlayingShort = isPlayingShort,
-                        isPlayingFull = isPlayingFull,
-                        onSelect = { onSelectAdhanSound(sound) },
-                        onToggleShortPreview = { onToggleAdhanPreview(sound, false) },
-                        onToggleFullPreview = { onToggleAdhanPreview(sound, true) }
-                    )
-
-                    if (idx < AdhanSound.entries.lastIndex) {
-                        HorizontalDivider(
-                            thickness = 0.5.dp,
-                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
-                            modifier = Modifier.padding(vertical = 8.dp)
-                        )
-                    }
-                }
-            }
-
-            // Per-Prayer Toggles & Alert Modes
+            // Per-Prayer Toggles, Visual Themes, Alert Modes & Individual Adhan Sounds
             NotifSectionCard(
                 icon = VelichamIcons.Bell,
-                title = "Daily Prayer Alerts",
-                subtitle = "Choose Full Adhan, Short Adhan, Silent, or Off per prayer"
+                title = "Daily Prayer Alerts & Adhan",
+                subtitle = "Unique icon, mode, individual Adhan sound & test alert per prayer"
             ) {
                 // Quick Bulk Action Row
                 Row(
@@ -480,6 +525,21 @@ fun PrayerNotificationsScreen(
                     }
                 }
 
+                val activeTestPlayback = uiState.activeAdhanPlayback?.takeIf { it.isTest }
+                val testFeedback = uiState.testNotificationFeedback
+                if (activeTestPlayback != null || testFeedback != null) {
+                    Spacer(modifier = Modifier.height(12.dp))
+                    TestNotificationStatusBanner(
+                        activeTestPlayback = activeTestPlayback,
+                        feedback = testFeedback,
+                        onEnableMasterAlerts = { onToggleMasterNotifications(true) },
+                        onOpenNotificationSettings = onOpenNotificationSettings,
+                        onOpenChannelSettings = onOpenChannelSettings,
+                        onStopTestAudio = onStopTestAudio,
+                        onDismissFeedback = onDismissTestFeedback
+                    )
+                }
+
                 Spacer(modifier = Modifier.height(14.dp))
 
                 val todayTimes = uiState.dailyPrayerTimes
@@ -487,21 +547,82 @@ fun PrayerNotificationsScreen(
                     val mode = prefs.prayerAlertModes[prayer] ?: PrayerAlertMode.SHORT_ADHAN
                     val prayerEnabled = mode != PrayerAlertMode.OFF
                     val formattedTime = todayTimes?.timeFor(prayer)?.format(timeFormatter) ?: "--:--"
+                    val assignedSound = prefs.adhanSoundFor(prayer)
 
                     PerPrayerAlertRow(
                         prayer = prayer,
                         formattedTime = formattedTime,
                         isEnabled = prayerEnabled,
                         selectedMode = mode,
+                        assignedSound = assignedSound,
+                        previewState = uiState.adhanPreviewState,
                         onToggle = { enabled -> onTogglePrayerNotification(prayer, enabled) },
-                        onSelectMode = { chosen -> onSetPrayerAlertMode(prayer, chosen) }
+                        onSelectMode = { chosen -> onSetPrayerAlertMode(prayer, chosen) },
+                        onOpenSoundPicker = { activePickerPrayer = prayer },
+                        onToggleQuickPreview = {
+                            onToggleAdhanPreview(
+                                assignedSound,
+                                mode == PrayerAlertMode.FULL_ADHAN
+                            )
+                        },
+                        onTestPrayerNotification = { onSendTestPrayerNotification(prayer) },
+                        activeAdhanPlayback = uiState.activeAdhanPlayback,
+                        onStopTestAudio = onStopTestAudio
                     )
 
                     if (idx < PrayerName.entries.lastIndex) {
                         HorizontalDivider(
                             thickness = 0.5.dp,
                             color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
-                            modifier = Modifier.padding(vertical = 10.dp)
+                            modifier = Modifier.padding(vertical = 12.dp)
+                        )
+                    }
+                }
+            }
+
+            // Optional Friday Jumu'ah Khutbah Reminder Card
+            JumuahReminderCard(
+                jumuah = prefs.jumuahReminder,
+                location = location,
+                use24HourFormat = prefs.use24HourFormat,
+                nowInstant = uiState.nowInstant,
+                onToggleEnabled = onToggleJumuahReminder,
+                onSetKhutbahTime = onSetJumuahKhutbahTime,
+                onSetMinutesBefore = onSetJumuahMinutesBefore,
+                onSendTestJumuah = onSendTestJumuahNotification
+            )
+
+            // Offline Adhan Library & Apply-to-All Card
+            NotifSectionCard(
+                icon = VelichamIcons.Volume2,
+                title = "Offline Adhan Library",
+                subtitle = "Preview verified offline recordings or tap any reciter to apply to all prayers"
+            ) {
+                val allSameSound = !prefs.hasCustomPerPrayerAdhans()
+                val unifiedSound = prefs.adhanSoundFor(PrayerName.DHUHR)
+
+                AdhanSound.entries.forEachIndexed { idx, sound ->
+                    val isSelected = allSameSound && unifiedSound == sound
+                    val isPlayingShort = uiState.adhanPreviewState.activeSound == sound &&
+                        !uiState.adhanPreviewState.isFullPreview
+                    val isPlayingFull = uiState.adhanPreviewState.activeSound == sound &&
+                        uiState.adhanPreviewState.isFullPreview
+
+                    AdhanSoundRow(
+                        sound = sound,
+                        isSelected = isSelected,
+                        isPlayingShort = isPlayingShort,
+                        isPlayingFull = isPlayingFull,
+                        onSelect = { onSelectAdhanSound(sound) },
+                        onToggleShortPreview = { onToggleAdhanPreview(sound, false) },
+                        onToggleFullPreview = { onToggleAdhanPreview(sound, true) }
+                    )
+
+                    if (idx < AdhanSound.entries.lastIndex) {
+                        HorizontalDivider(
+                            thickness = 0.5.dp,
+                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
+                            modifier = Modifier.padding(vertical = 8.dp)
                         )
                     }
                 }
@@ -520,6 +641,26 @@ fun PrayerNotificationsScreen(
                     .height(24.dp)
             )
         }
+    }
+
+    val pickerPrayer = activePickerPrayer
+    if (pickerPrayer != null) {
+        PrayerAdhanPickerSheet(
+            prayer = pickerPrayer,
+            selectedSound = prefs.adhanSoundFor(pickerPrayer),
+            previewState = uiState.adhanPreviewState,
+            onSelectSound = { chosen ->
+                onSelectPrayerAdhanSound(pickerPrayer, chosen)
+            },
+            onTogglePreview = onToggleAdhanPreview,
+            onTestNotification = {
+                onSendTestPrayerNotification(pickerPrayer)
+            },
+            onDismiss = {
+                onStopAdhanPreview()
+                activePickerPrayer = null
+            }
+        )
     }
 }
 
@@ -714,38 +855,232 @@ private fun NotificationsHeroCard(
                     }
                 }
             } else {
+                val zone = location.zoneId
+                val nextFormatter = DateTimeFormatter.ofPattern(
+                    if (prefs.use24HourFormat) "EEE, MMM d · HH:mm" else "EEE, MMM d · h:mm a",
+                    Locale.ENGLISH
+                )
                 Text(
-                    text = "${location.formattedLabel} · ${prefs.calculationMethod.shortName} · ${prefs.asrSchool.shortName}",
+                    text = "${location.formattedLabel} · ${location.timeZoneId} · ${prefs.calculationMethod.shortName}",
                     style = MaterialTheme.typography.bodyMedium,
                     color = CreamWhite.copy(alpha = 0.85f),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                Spacer(modifier = Modifier.height(4.dp))
-                val anyAlertsActive = prefs.notificationsEnabled || prefs.prepReminderEnabled
+                Spacer(modifier = Modifier.height(6.dp))
+                val anyAlertsActive = prefs.notificationsEnabled ||
+                    prefs.prepReminderEnabled ||
+                    prefs.jumuahReminder.enabled
                 val nextSummary = if (anyAlertsActive && nextAlert != null) {
                     val remaining = Duration.between(
                         uiState.nowInstant,
                         Instant.ofEpochMilli(nextAlert.triggerEpochMs)
                     ).coerceAtLeast(Duration.ZERO)
-                    val kind = when {
-                        nextAlert.isWuduPrep -> "Wudu prep"
-                        nextAlert.isPrePrayer -> "reminder"
-                        else -> nextAlert.alertMode.shortLabel
+                    val triggerFormatted = Instant.ofEpochMilli(nextAlert.triggerEpochMs)
+                        .atZone(zone)
+                        .format(nextFormatter)
+                    val label = when {
+                        nextAlert.isJumuahReminder -> "Jumu'ah Reminder"
+                        nextAlert.isWuduPrep -> "${nextAlert.prayer.displayName} Wudu prep"
+                        nextAlert.isPrePrayer -> "${nextAlert.prayer.displayName} reminder"
+                        else -> "${nextAlert.prayer.displayName} (${nextAlert.alertMode.shortLabel})"
                     }
-                    "Next: ${nextAlert.prayer.displayName} $kind in ${AdhanSoundHelper.formatCompactCountdown(remaining)}"
+                    "Next alert: $label · $triggerFormatted (${AdhanSoundHelper.formatCompactCountdown(remaining)})"
                 } else if (prefs.notificationsEnabled) {
-                    "$enabledCount of 5 prayers enabled · ${prefs.selectedAdhanSound.displayName}"
+                    val soundLabel = if (prefs.hasCustomPerPrayerAdhans()) {
+                        "Custom per-prayer Adhan"
+                    } else {
+                        prefs.adhanSoundFor(PrayerName.DHUHR).displayName
+                    }
+                    "$enabledCount of 5 prayers enabled · $soundLabel"
+                } else if (prefs.jumuahReminder.enabled) {
+                    "Friday Jumu'ah reminder active (${prefs.jumuahReminder.minutesBefore}m before ${prefs.jumuahReminder.formattedKhutbahTime(prefs.use24HourFormat)})"
                 } else if (prefs.prepReminderEnabled) {
                     "Wudu preparation alerts active (${prefs.prepEnabledPrayers.size}/5 prayers)"
                 } else {
-                    "Enable above or turn on Wudu preparation alerts below"
+                    "Enable above or turn on Jumu'ah / Wudu alerts below"
                 }
                 Text(
                     text = nextSummary,
                     style = MaterialTheme.typography.labelMedium,
-                    color = WarmGoldBright.copy(alpha = 0.94f)
+                    color = WarmGoldBright.copy(alpha = 0.96f),
+                    modifier = Modifier.testTag("hero_next_scheduled_alert")
                 )
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("hero_permission_status_row"),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                val health = uiState.notificationHealth
+                val notifReady = health.hasNotificationPermission && health.channelsHealth.areAppNotificationsEnabled
+                HeroStatusPill(
+                    label = if (notifReady) "Notif: On" else "Notif: Needed",
+                    isReady = notifReady,
+                    modifier = Modifier.testTag("hero_notif_perm_pill")
+                )
+                HeroStatusPill(
+                    label = if (health.channelsHealth.allActiveChannelsEnabled) "Channels: On" else "Channels: Muted",
+                    isReady = health.channelsHealth.allActiveChannelsEnabled,
+                    modifier = Modifier.testTag("hero_channels_pill")
+                )
+                HeroStatusPill(
+                    label = if (health.canScheduleExactAlarms) "Exact: On" else "Exact: Off",
+                    isReady = health.canScheduleExactAlarms,
+                    modifier = Modifier.testTag("hero_exact_alarm_pill")
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun HeroStatusPill(
+    label: String,
+    isReady: Boolean,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        shape = RoundedCornerShape(50),
+        color = if (isReady) {
+            CreamWhite.copy(alpha = 0.16f)
+        } else {
+            WarmGoldBright.copy(alpha = 0.24f)
+        },
+        modifier = modifier
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.SemiBold,
+            color = if (isReady) CreamWhite else WarmGoldBright,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+        )
+    }
+}
+
+@Composable
+private fun TestNotificationStatusBanner(
+    activeTestPlayback: ActiveAdhanPlayback?,
+    feedback: TestNotificationFeedback?,
+    onEnableMasterAlerts: () -> Unit,
+    onOpenNotificationSettings: () -> Unit,
+    onOpenChannelSettings: (String?) -> Unit,
+    onStopTestAudio: () -> Unit,
+    onDismissFeedback: () -> Unit
+) {
+    val isBlocked = feedback?.isBlocked == true && activeTestPlayback == null
+    val containerColor = when {
+        activeTestPlayback != null -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f)
+        isBlocked -> MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.72f)
+        else -> MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.72f)
+    }
+    val contentColor = when {
+        activeTestPlayback != null -> MaterialTheme.colorScheme.onPrimaryContainer
+        isBlocked -> MaterialTheme.colorScheme.onErrorContainer
+        else -> MaterialTheme.colorScheme.onSecondaryContainer
+    }
+    val bannerMessage = when {
+        activeTestPlayback != null ->
+            "Test audio playing · ${activeTestPlayback.prayer.displayName} (${activeTestPlayback.sound.displayName})"
+        feedback != null -> feedback.message
+        else -> return
+    }
+
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = containerColor,
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("test_notification_feedback_banner")
+    ) {
+        Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(
+                    imageVector = if (activeTestPlayback != null) VelichamIcons.Volume2 else VelichamIcons.BellRing,
+                    contentDescription = null,
+                    tint = contentColor,
+                    modifier = Modifier.size(16.dp)
+                )
+                Text(
+                    text = bannerMessage,
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = FontWeight.Medium,
+                    color = contentColor,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (activeTestPlayback != null || (feedback != null && !feedback.isBlocked)) {
+                    OutlinedButton(
+                        onClick = onStopTestAudio,
+                        shape = RoundedCornerShape(12.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                        modifier = Modifier.testTag("stop_test_audio_button")
+                    ) {
+                        Icon(
+                            imageVector = VelichamIcons.StopSquare,
+                            contentDescription = null,
+                            modifier = Modifier.size(13.dp)
+                        )
+                        Spacer(modifier = Modifier.width(5.dp))
+                        Text(
+                            text = if (activeTestPlayback != null) "Stop Test Audio" else "Stop / Dismiss Test",
+                            style = MaterialTheme.typography.labelMedium
+                        )
+                    }
+                }
+                when (feedback?.blockReason) {
+                    TestNotificationBlockReason.MASTER_ALERTS_OFF -> {
+                        OutlinedButton(
+                            onClick = onEnableMasterAlerts,
+                            shape = RoundedCornerShape(12.dp),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                        ) {
+                            Text("Enable Alerts", style = MaterialTheme.typography.labelMedium)
+                        }
+                    }
+                    TestNotificationBlockReason.PERMISSION_DENIED -> {
+                        OutlinedButton(
+                            onClick = onOpenNotificationSettings,
+                            shape = RoundedCornerShape(12.dp),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                        ) {
+                            Text("Notification Settings", style = MaterialTheme.typography.labelMedium)
+                        }
+                    }
+                    TestNotificationBlockReason.CHANNEL_BLOCKED -> {
+                        OutlinedButton(
+                            onClick = { onOpenChannelSettings(feedback.channelId) },
+                            shape = RoundedCornerShape(12.dp),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                        ) {
+                            Text("Channel Settings", style = MaterialTheme.typography.labelMedium)
+                        }
+                    }
+                    else -> Unit
+                }
+                if (activeTestPlayback == null && feedback != null) {
+                    TextButton(
+                        onClick = onDismissFeedback,
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+                    ) {
+                        Text("Dismiss", style = MaterialTheme.typography.labelMedium)
+                    }
+                }
             }
         }
     }
@@ -755,16 +1090,20 @@ private fun NotificationsHeroCard(
 private fun PermissionsReliabilityCard(
     notificationsEnabled: Boolean,
     hasNotifPerm: Boolean,
+    channelsHealth: PrayerChannelsHealth,
     canExactAlarm: Boolean,
     ignoringBattery: Boolean,
     audioReason: AudioAllowanceReason,
     respectDnd: Boolean,
     onRequestNotificationPermission: () -> Unit,
+    onOpenNotificationSettings: () -> Unit,
+    onOpenChannelSettings: (String?) -> Unit,
     onOpenAppSettings: () -> Unit,
     onOpenExactAlarmSettings: () -> Unit,
     onOpenBatterySettings: () -> Unit,
     onToggleRespectDnd: (Boolean) -> Unit
 ) {
+    val notifReady = hasNotifPerm && channelsHealth.areAppNotificationsEnabled
     NotifSectionCard(
         icon = VelichamIcons.ShieldCheck,
         title = "Reliability & System Permissions",
@@ -772,17 +1111,36 @@ private fun PermissionsReliabilityCard(
     ) {
         PermissionRowItem(
             title = "Notification Permission",
-            explanation = if (hasNotifPerm) {
-                "Allowed — VELICHAM can display prayer & Adhan alerts."
-            } else {
-                "Required on Android 13+ so prayer reminders can appear in your notification shade."
+            explanation = when {
+                notifReady -> "Allowed — VELICHAM can display prayer & Adhan alerts."
+                !hasNotifPerm -> "Required on Android 13+ so prayer reminders can appear in your notification shade."
+                else -> "VELICHAM notifications are turned off in Android settings."
             },
-            isReady = hasNotifPerm,
-            actionLabel = "Allow",
+            isReady = notifReady,
+            actionLabel = if (!hasNotifPerm) "Allow" else "Notification Settings",
             secondaryActionLabel = if (!hasNotifPerm) "Settings" else null,
-            onAction = onRequestNotificationPermission,
-            onSecondaryAction = onOpenAppSettings,
+            onAction = if (!hasNotifPerm) onRequestNotificationPermission else onOpenNotificationSettings,
+            onSecondaryAction = onOpenNotificationSettings,
             modifier = Modifier.testTag("perm_row_notifications")
+        )
+
+        Spacer(modifier = Modifier.height(10.dp))
+        HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+        Spacer(modifier = Modifier.height(10.dp))
+
+        PermissionRowItem(
+            title = "Notification Channels",
+            explanation = if (channelsHealth.allActiveChannelsEnabled) {
+                "All active prayer, Adhan & reminder channels are enabled."
+            } else if (!channelsHealth.areAppNotificationsEnabled) {
+                "App notifications are disabled in Android settings."
+            } else {
+                "Muted in Android settings: ${channelsHealth.blockedChannelNames.joinToString(", ")}"
+            },
+            isReady = channelsHealth.allActiveChannelsEnabled,
+            actionLabel = "Channel Settings",
+            onAction = { onOpenChannelSettings(channelsHealth.primaryBlockedChannelId) },
+            modifier = Modifier.testTag("perm_row_channels")
         )
 
         Spacer(modifier = Modifier.height(10.dp))
@@ -993,7 +1351,11 @@ private fun AdhanSoundRow(
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    text = sound.origin,
+                    text = if (sound.supportsFajrWording) {
+                        "${sound.origin} · Fajr Wording"
+                    } else {
+                        sound.origin
+                    },
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -1003,168 +1365,18 @@ private fun AdhanSoundRow(
         Spacer(modifier = Modifier.width(8.dp))
 
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            PreviewChipButton(
+            AdhanPreviewChip(
                 label = "Short",
                 isPlaying = isPlayingShort,
                 onClick = onToggleShortPreview,
                 modifier = Modifier.testTag("preview_short_${sound.id}")
             )
-            PreviewChipButton(
+            AdhanPreviewChip(
                 label = "Full",
                 isPlaying = isPlayingFull,
                 onClick = onToggleFullPreview,
                 modifier = Modifier.testTag("preview_full_${sound.id}")
             )
-        }
-    }
-}
-
-@Composable
-private fun PreviewChipButton(
-    label: String,
-    isPlaying: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val shape = RoundedCornerShape(12.dp)
-    Surface(
-        shape = shape,
-        color = if (isPlaying) {
-            MaterialTheme.colorScheme.primary
-        } else {
-            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.8f)
-        },
-        modifier = modifier
-            .minimumInteractiveComponentSize()
-            .clip(shape)
-            .clickable(onClick = onClick)
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 9.dp, vertical = 7.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(
-                imageVector = if (isPlaying) VelichamIcons.StopSquare else VelichamIcons.Play,
-                contentDescription = if (isPlaying) "Stop $label preview" else "Play $label preview",
-                tint = if (isPlaying) {
-                    MaterialTheme.colorScheme.onPrimary
-                } else {
-                    MaterialTheme.colorScheme.primary
-                },
-                modifier = Modifier.size(12.dp)
-            )
-            Spacer(modifier = Modifier.width(4.dp))
-            Text(
-                text = if (isPlaying) "Stop" else label,
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.SemiBold,
-                color = if (isPlaying) {
-                    MaterialTheme.colorScheme.onPrimary
-                } else {
-                    MaterialTheme.colorScheme.onSurface
-                }
-            )
-        }
-    }
-}
-
-@Composable
-private fun PerPrayerAlertRow(
-    prayer: PrayerName,
-    formattedTime: String,
-    isEnabled: Boolean,
-    selectedMode: PrayerAlertMode,
-    onToggle: (Boolean) -> Unit,
-    onSelectMode: (PrayerAlertMode) -> Unit
-) {
-    Column(modifier = Modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.weight(1f)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(34.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = iconForPrayerAlert(prayer),
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(17.dp)
-                    )
-                }
-                Spacer(modifier = Modifier.width(12.dp))
-                Column {
-                    Text(
-                        text = prayer.displayName,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Text(
-                        text = "$formattedTime · ${selectedMode.displayName}",
-                        style = TextStyle(
-                            fontFamily = PlusJakartaSansFontFamily,
-                            fontSize = 12.sp,
-                            fontFeatureSettings = "tnum"
-                        ),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-
-            Switch(
-                checked = isEnabled,
-                onCheckedChange = onToggle,
-                modifier = Modifier.testTag("detail_prayer_toggle_${prayer.name.lowercase()}")
-            )
-        }
-
-        Spacer(modifier = Modifier.height(8.dp))
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            PrayerAlertMode.entries.forEach { mode ->
-                val isModeSelected = selectedMode == mode
-                val chipShape = RoundedCornerShape(11.dp)
-                Surface(
-                    shape = chipShape,
-                    color = when {
-                        isModeSelected && mode == PrayerAlertMode.OFF -> MaterialTheme.colorScheme.surfaceVariant
-                        isModeSelected -> MaterialTheme.colorScheme.primary
-                        else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
-                    },
-                    modifier = Modifier
-                        .weight(1f)
-                        .clip(chipShape)
-                        .clickable { onSelectMode(mode) }
-                        .testTag("prayer_mode_${prayer.name.lowercase()}_${mode.name.lowercase()}")
-                ) {
-                    Text(
-                        text = mode.shortLabel,
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = if (isModeSelected) FontWeight.SemiBold else FontWeight.Medium,
-                        color = when {
-                            isModeSelected && mode == PrayerAlertMode.OFF -> MaterialTheme.colorScheme.onSurface
-                            isModeSelected -> MaterialTheme.colorScheme.onPrimary
-                            else -> MaterialTheme.colorScheme.onSurfaceVariant
-                        },
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 7.dp)
-                    )
-                }
-            }
         }
     }
 }
@@ -1184,13 +1396,16 @@ private fun OfflineScheduleCard(
         title = "Offline Schedule Cache",
         subtitle = "Works without internet and survives reboots & timezone changes"
     ) {
-        val anyAlertsEnabled = prefs.notificationsEnabled || prefs.prepReminderEnabled
+        val anyAlertsEnabled = prefs.notificationsEnabled ||
+            prefs.prepReminderEnabled ||
+            prefs.jumuahReminder.enabled
+        val zone = prefs.location?.zoneId ?: ZoneId.systemDefault()
         val statusSummary = when {
             !locationConfigured -> "Waiting for location to generate prayer schedule."
-            !anyAlertsEnabled -> "Alerts paused. Enable Prayer Alerts or Wudu Preparation to schedule."
+            !anyAlertsEnabled -> "Alerts paused. Enable Prayer Alerts, Jumu'ah, or Wudu Preparation to schedule."
             else -> {
                 val timingType = if (snapshot.usedExactAlarms) "Exact timing" else "Standard timing"
-                "${upcoming.size} upcoming alerts queued · $timingType · Schedule v${snapshot.scheduleVersion}"
+                "${upcoming.size} upcoming alerts queued · $timingType · ${zone.id} · v${snapshot.scheduleVersion}"
             }
         }
 
@@ -1202,20 +1417,56 @@ private fun OfflineScheduleCard(
 
         if (upcoming.isNotEmpty()) {
             Spacer(modifier = Modifier.height(8.dp))
-            val zone = prefs.location?.zoneId ?: ZoneId.systemDefault()
             val dtFormatter = DateTimeFormatter.ofPattern(
                 if (prefs.use24HourFormat) "EEE HH:mm" else "EEE h:mm a",
                 Locale.ENGLISH
             )
-            upcoming.take(5).forEach { item ->
+            upcoming.take(6).forEach { item ->
                 val triggerLocal = Instant.ofEpochMilli(item.triggerEpochMs).atZone(zone)
-                val kind = when {
-                    item.isWuduPrep -> "Wudu ${item.leadMinutes}m before"
-                    item.isPrePrayer -> "${item.leadMinutes}m reminder"
-                    else -> item.alertMode.shortLabel
+                val lineText = if (item.isJumuahReminder) {
+                    "• Jumu'ah Reminder (${item.leadMinutes}m before ${item.formattedPrayerTime} Khutbah) at ${triggerLocal.format(dtFormatter)}"
+                } else {
+                    val kind = when {
+                        item.isWuduPrep -> {
+                            val base = "${prefs.prepReminderStyle.displayName} ${item.leadMinutes}m before"
+                            if (item.isPrepConflictAdjusted) "$base · auto-spaced" else base
+                        }
+                        item.isPrePrayer -> "${item.leadMinutes}m reminder"
+                        else -> item.alertMode.shortLabel
+                    }
+                    "• ${item.prayer.displayName} ($kind) at ${triggerLocal.format(dtFormatter)}"
                 }
                 Text(
-                    text = "• ${item.prayer.displayName} ($kind) at ${triggerLocal.format(dtFormatter)}",
+                    text = lineText,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+
+        val nowMs = uiState.nowInstant.toEpochMilli()
+        val dtFormatter = DateTimeFormatter.ofPattern(
+            if (prefs.use24HourFormat) "EEE HH:mm" else "EEE h:mm a",
+            Locale.ENGLISH
+        )
+        val nextDaily = uiState.notificationHealth.nextDailyReminderEpochMs.takeIf { it > nowMs }
+        val nextWorship = uiState.notificationHealth.worshipAlerts.firstOrNull { it.triggerEpochMs > nowMs }
+        if (nextDaily != null || nextWorship != null) {
+            Spacer(modifier = Modifier.height(8.dp))
+            HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+            Spacer(modifier = Modifier.height(8.dp))
+            if (nextDaily != null) {
+                val dailyLocal = Instant.ofEpochMilli(nextDaily).atZone(zone)
+                Text(
+                    text = "• Daily Reflection at ${dailyLocal.format(dtFormatter)}",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            if (nextWorship != null) {
+                val worshipLocal = Instant.ofEpochMilli(nextWorship.triggerEpochMs).atZone(zone)
+                Text(
+                    text = "• ${nextWorship.title} at ${worshipLocal.format(dtFormatter)}",
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -1295,12 +1546,4 @@ private fun NotifSectionCard(
             content()
         }
     }
-}
-
-private fun iconForPrayerAlert(prayer: PrayerName): ImageVector = when (prayer) {
-    PrayerName.FAJR -> VelichamIcons.Sunrise
-    PrayerName.DHUHR -> VelichamIcons.Sun
-    PrayerName.ASR -> VelichamIcons.SunAfternoon
-    PrayerName.MAGHRIB -> VelichamIcons.Sunset
-    PrayerName.ISHA -> VelichamIcons.Moon
 }

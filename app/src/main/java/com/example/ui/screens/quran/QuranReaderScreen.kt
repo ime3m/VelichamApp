@@ -4,6 +4,8 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.LocalOverscrollConfiguration
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -69,15 +71,22 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.res.stringResource
+import com.example.R
+import com.example.domain.model.AppLanguage
 import com.example.domain.model.AudioPlaybackState
 import com.example.domain.model.AyahDisplayItem
 import com.example.domain.model.DownloadState
+import com.example.domain.model.MushafBookTheme
 import com.example.domain.model.QuranCatalog
 import com.example.domain.model.QuranDisplayMode
 import com.example.domain.model.QuranReadingLayout
 import com.example.domain.model.QuranReciter
 import com.example.domain.model.QuranRepeatMode
 import com.example.domain.model.QuranTextUtils
+import com.example.notifications.ActiveAdhanPlayback
+import com.example.ui.components.AnimatedActiveAdhanStatusPill
 import com.example.ui.components.LocalBottomNavOverlayHeight
 import com.example.ui.components.VelichamIcons
 import com.example.ui.theme.AmiriFontFamily
@@ -89,23 +98,30 @@ import com.example.ui.theme.PlusJakartaSansFontFamily
 import com.example.ui.theme.WarmGold
 import com.example.ui.theme.WarmGoldBright
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun QuranReaderScreen(
     uiState: QuranUiState,
     onBack: () -> Unit,
-    onClearPendingScroll: () -> Unit,
+    onClearPendingScroll: (Long) -> Unit,
     onUpdateLastRead: (surahNumber: Int, ayahNumber: Int, surahName: String, pageNumber: Int?) -> Unit,
     onOpenLanguageLibrary: () -> Unit,
     onOpenAudioSettings: () -> Unit,
     onSetReadingLayout: (QuranReadingLayout) -> Unit,
+    onSetMushafBookTheme: (MushafBookTheme) -> Unit = {},
     onSetDisplayMode: (QuranDisplayMode) -> Unit,
     onSelectSingleTranslation: (String) -> Unit,
     onToggleMultiTranslation: (String, Boolean) -> Unit,
     onSetArabicFontSize: (Float) -> Unit,
     onSetTranslationFontSize: (Float) -> Unit,
     onSelectReciter: (String) -> Unit,
+    onSearchQueryChange: (String) -> Unit = {},
+    onInspectAyah: (AyahDisplayItem) -> Unit = {},
+    onDownloadAppLanguageTranslation: () -> Unit = {},
     onToggleBookmark: (AyahDisplayItem, String) -> Unit,
     onOpenSurah: (surahNumber: Int, ayahNumber: Int) -> Unit,
+    onNavigateNextSurah: () -> Unit,
+    onNavigatePreviousSurah: () -> Unit,
     onOpenMushafPage: (pageNumber: Int) -> Unit,
     onOpenJuz: (juzNumber: Int) -> Unit,
     onMushafPageSettled: (Int) -> Unit,
@@ -120,6 +136,9 @@ fun QuranReaderScreen(
     onSetRepeatMode: (QuranRepeatMode, Int?, Int?) -> Unit,
     onDownloadSurahAudio: (QuranReciter, Int) -> Unit,
     onDeleteSurahAudio: (String, Int) -> Unit,
+    onImmersiveModeChange: (Boolean) -> Unit = {},
+    activeAdhanPlayback: ActiveAdhanPlayback? = null,
+    onReopenActiveAdhan: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     BackHandler(onBack = onBack)
@@ -130,7 +149,6 @@ fun QuranReaderScreen(
     val listState = rememberLazyListState()
 
     var showSettingsSheet by remember { mutableStateOf(false) }
-    var showTranslationSheet by remember { mutableStateOf(false) }
     var showJumpDialog by remember { mutableStateOf(false) }
     var showRepeatDialog by remember { mutableStateOf(false) }
 
@@ -139,11 +157,20 @@ fun QuranReaderScreen(
     val isSurahAudioDownloaded = uiState.downloadedAudioKeys.contains(surahAudioKey)
     val surahDownloadState = uiState.surahAudioDownloadStates[surahAudioKey] ?: DownloadState.Idle
 
-    // Keep reader synchronized when audio advances across Ayahs/pages
-    LaunchedEffect(uiState.playbackState.activeGlobalAyah, ayahs.size, readingLayout) {
+    // Only notify ViewModel when the playing Ayah ITSELF changes (never when user swipes Surahs)
+    LaunchedEffect(uiState.playbackState.activeGlobalAyah) {
         val activeGlobal = uiState.playbackState.activeGlobalAyah ?: return@LaunchedEffect
         onSyncToPlayingAyah(activeGlobal)
-        if (readingLayout == QuranReadingLayout.SCROLLING && ayahs.isNotEmpty()) {
+    }
+
+    // Auto-scroll to playing Ayah ONLY when the currently displayed Surah matches the playing Surah
+    LaunchedEffect(uiState.playbackState.activeGlobalAyah, readingLayout, surah?.surahNumber) {
+        val activeGlobal = uiState.playbackState.activeGlobalAyah ?: return@LaunchedEffect
+        val activeAudioSurah = uiState.playbackState.activeSurahNumber ?: return@LaunchedEffect
+        if (readingLayout == QuranReadingLayout.SCROLLING &&
+            surah?.surahNumber == activeAudioSurah &&
+            ayahs.firstOrNull()?.surahNumber == activeAudioSurah
+        ) {
             val ayahIdx = ayahs.indexOfFirst { it.globalNumber == activeGlobal }
             if (ayahIdx >= 0) {
                 val targetLazyIdx = ayahIdx + 1
@@ -155,65 +182,114 @@ fun QuranReaderScreen(
         }
     }
 
-    // Scrolling mode: restore target Ayah position accurately (header at index 0 -> Ayah items offset by +1)
-    LaunchedEffect(uiState.pendingScrollAyah, ayahs.size, readingLayout) {
+    // Scrolling mode: apply scroll target ONLY after the matching Surah's Ayahs are loaded
+    LaunchedEffect(
+        uiState.pendingScrollTarget?.requestId,
+        readingLayout,
+        surah?.surahNumber,
+        ayahs.firstOrNull()?.surahNumber
+    ) {
         if (readingLayout != QuranReadingLayout.SCROLLING) return@LaunchedEffect
-        val targetAyah = uiState.pendingScrollAyah
-        if (targetAyah != null && ayahs.isNotEmpty()) {
-            val idx = ayahs.indexOfFirst { it.ayahNumberInSurah == targetAyah }
-            if (idx >= 0) {
-                listState.scrollToItem(if (targetAyah <= 1) 0 else idx + 1)
+        val target = uiState.pendingScrollTarget ?: return@LaunchedEffect
+        val loadedSurahNum = ayahs.firstOrNull()?.surahNumber
+        if (surah?.surahNumber == target.surahNumber &&
+            loadedSurahNum == target.surahNumber &&
+            ayahs.isNotEmpty()
+        ) {
+            val idx = ayahs.indexOfFirst { it.ayahNumberInSurah == target.ayahNumber }
+            if (target.ayahNumber <= 1 || idx <= 0) {
+                listState.scrollToItem(0, 0)
+            } else {
+                listState.scrollToItem(idx + 1, 0)
             }
-            onClearPendingScroll()
+            onClearPendingScroll(target.requestId)
         }
     }
 
-    // Track last read Ayah during continuous scrolling
+    // Track last read Ayah during continuous scrolling (strictly scoped to the active Surah)
     val firstVisibleAyahItem by remember(ayahs) {
         derivedStateOf {
             val idx = (listState.firstVisibleItemIndex - 1).coerceAtLeast(0)
             ayahs.getOrNull(idx)
         }
     }
-    LaunchedEffect(firstVisibleAyahItem?.globalNumber, surah?.surahNumber, readingLayout) {
+    LaunchedEffect(
+        firstVisibleAyahItem?.globalNumber,
+        surah?.surahNumber,
+        readingLayout,
+        uiState.pendingScrollTarget?.requestId
+    ) {
+        val visibleItem = firstVisibleAyahItem
         if (readingLayout == QuranReadingLayout.SCROLLING &&
             surah != null &&
-            firstVisibleAyahItem != null &&
-            uiState.pendingScrollAyah == null
+            visibleItem != null &&
+            visibleItem.surahNumber == surah.surahNumber &&
+            uiState.pendingScrollTarget == null
         ) {
             onUpdateLastRead(
                 surah.surahNumber,
-                firstVisibleAyahItem!!.ayahNumberInSurah,
+                visibleItem.ayahNumberInSurah,
                 surah.englishName,
-                firstVisibleAyahItem!!.page
+                visibleItem.page
             )
         }
     }
 
+    val isImmersiveBookMode = readingLayout == QuranReadingLayout.MUSHAF_BOOK
+    DisposableEffect(isImmersiveBookMode) {
+        onImmersiveModeChange(isImmersiveBookMode)
+        onDispose {
+            onImmersiveModeChange(false)
+        }
+    }
+
     val currentMushafPageData = uiState.mushafPages[uiState.activeMushafPage]
-    val activePageForHeader = if (readingLayout == QuranReadingLayout.MUSHAF) {
+    val activePageForHeader = if (readingLayout.isMushafPageBased) {
         uiState.activeMushafPage
     } else {
         firstVisibleAyahItem?.page ?: uiState.settings.lastReadPage
     }
-    val activeJuzForHeader = if (readingLayout == QuranReadingLayout.MUSHAF) {
+    val activeJuzForHeader = if (readingLayout.isMushafPageBased) {
         currentMushafPageData?.juzNumber ?: 1
     } else {
         firstVisibleAyahItem?.juz ?: 1
     }
 
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background),
-        contentAlignment = Alignment.TopCenter
-    ) {
-        Column(
-            modifier = Modifier
-                .widthIn(max = 720.dp)
+    if (isImmersiveBookMode) {
+        QuranMushafBookReader(
+            uiState = uiState,
+            onBack = onBack,
+            onPageSettled = onMushafPageSettled,
+            onSelectLayout = onSetReadingLayout,
+            onSelectBookTheme = onSetMushafBookTheme,
+            onOpenNavigator = { showJumpDialog = true },
+            onOpenSettings = { showSettingsSheet = true },
+            onOpenLanguageLibrary = onOpenLanguageLibrary,
+            onSearchQueryChange = onSearchQueryChange,
+            onOpenSurah = onOpenSurah,
+            onInspectAyah = onInspectAyah,
+            onDownloadAppLanguageTranslation = onDownloadAppLanguageTranslation,
+            onPlayAyah = onPlayAyah,
+            onTogglePlayPause = onTogglePlayPause,
+            onNextAyah = onNextAyah,
+            onPreviousAyah = onPreviousAyah,
+            onStopAudio = onStopAudio,
+            onToggleBookmark = onToggleBookmark,
+            modifier = modifier.fillMaxSize()
+        )
+    } else {
+        Box(
+            modifier = modifier
                 .fillMaxSize()
-                .testTag("quran_reader_screen")
+                .background(MaterialTheme.colorScheme.background),
+            contentAlignment = Alignment.TopCenter
         ) {
+            Column(
+                modifier = Modifier
+                    .widthIn(max = 720.dp)
+                    .fillMaxSize()
+                    .testTag("quran_reader_screen")
+            ) {
             // Top Reader Bar
             Surface(
                 color = MaterialTheme.colorScheme.surface,
@@ -248,7 +324,9 @@ fun QuranReaderScreen(
                                     style = MaterialTheme.typography.titleLarge,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f, fill = false)
+                                    modifier = Modifier
+                                        .weight(1f, fill = false)
+                                        .testTag("reader_surah_title")
                                 )
                                 if (surah != null) {
                                     Spacer(modifier = Modifier.width(8.dp))
@@ -328,27 +406,19 @@ fun QuranReaderScreen(
                             .padding(bottom = 10.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
+                        AnimatedActiveAdhanStatusPill(
+                            activePlayback = activeAdhanPlayback,
+                            onClick = onReopenActiveAdhan,
+                            pillTestTag = "quran_active_adhan_pill",
+                            textTestTag = "quran_active_adhan_pill_text"
+                        )
+
                         ReadingModeSwitchPill(
                             selectedLayout = readingLayout,
                             onSelectLayout = onSetReadingLayout
                         )
 
                         if (surah != null) {
-                            val activeTranslations = uiState.downloadedPackages.filter {
-                                uiState.settings.activeTranslationIds.contains(it.editionId)
-                            }
-                            val translationButtonLabel = when {
-                                uiState.settings.displayMode == QuranDisplayMode.ARABIC_ONLY || activeTranslations.isEmpty() ->
-                                    "Translation"
-                                activeTranslations.size == 1 ->
-                                    "Translation: ${activeTranslations.first().languageName}"
-                                else ->
-                                    "Translations (${activeTranslations.size})"
-                            }
-                            val isTranslationActive =
-                                uiState.settings.displayMode != QuranDisplayMode.ARABIC_ONLY &&
-                                    activeTranslations.isNotEmpty()
-
                             val firstPlayableAyah = if (readingLayout == QuranReadingLayout.MUSHAF) {
                                 currentMushafPageData?.ayahs?.firstOrNull() ?: ayahs.firstOrNull()
                             } else {
@@ -357,52 +427,9 @@ fun QuranReaderScreen(
 
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                horizontalArrangement = Arrangement.End,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Surface(
-                                    shape = RoundedCornerShape(16.dp),
-                                    color = if (isTranslationActive) {
-                                        MaterialTheme.colorScheme.primary
-                                    } else {
-                                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f)
-                                    },
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .clip(RoundedCornerShape(16.dp))
-                                        .clickable { showTranslationSheet = true }
-                                        .testTag("reader_translation_button")
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.Center
-                                    ) {
-                                        Icon(
-                                            imageVector = VelichamIcons.Languages,
-                                            contentDescription = null,
-                                            tint = if (isTranslationActive) {
-                                                MaterialTheme.colorScheme.onPrimary
-                                            } else {
-                                                MaterialTheme.colorScheme.primary
-                                            },
-                                            modifier = Modifier.size(16.dp)
-                                        )
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                        Text(
-                                            text = translationButtonLabel,
-                                            style = MaterialTheme.typography.labelLarge,
-                                            color = if (isTranslationActive) {
-                                                MaterialTheme.colorScheme.onPrimary
-                                            } else {
-                                                MaterialTheme.colorScheme.onSurface
-                                            },
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    }
-                                }
-
                                 Surface(
                                     shape = RoundedCornerShape(16.dp),
                                     color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f),
@@ -462,36 +489,92 @@ fun QuranReaderScreen(
                 }
             }
 
-            // Explicit prompt if user enabled translation mode with 0 downloaded translation packages
-            if (uiState.settings.displayMode != QuranDisplayMode.ARABIC_ONLY &&
-                uiState.downloadedPackages.isEmpty()
+            // Translation-language-aware status banner when meanings are enabled
+            if (uiState.showMeanings &&
+                !uiState.isTranslationLanguageDownloaded
             ) {
+                val edition = uiState.catalogEditionForTranslationLanguage
+                val dlState = edition?.let { uiState.translationDownloadStates[it.editionId] }
                 Surface(
                     color = MaterialTheme.colorScheme.secondaryContainer,
                     shape = RoundedCornerShape(18.dp),
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 18.dp, vertical = 8.dp)
+                        .testTag(
+                            if (edition != null) {
+                                "quran_translation_download_banner"
+                            } else {
+                                "quran_translation_unavailable_notice"
+                            }
+                        )
                 ) {
-                    Row(
-                        modifier = Modifier.padding(14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
+                    if (edition != null) {
+                        Column(
+                            modifier = Modifier.padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(
+                                    text = stringResource(
+                                        R.string.translation_quran_download_prompt,
+                                        uiState.translationLanguage.nativeName
+                                    ),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                if (dlState !is DownloadState.InProgress) {
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Button(
+                                        onClick = onDownloadAppLanguageTranslation,
+                                        shape = RoundedCornerShape(14.dp),
+                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                                        modifier = Modifier.testTag("quran_download_app_language_button")
+                                    ) {
+                                        Text(
+                                            text = stringResource(
+                                                R.string.translation_quran_download_action,
+                                                uiState.translationLanguage.nativeName
+                                            ),
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                            }
+                            if (dlState is DownloadState.InProgress) {
+                                LinearProgressIndicator(
+                                    progress = { dlState.progress },
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                                Text(
+                                    text = stringResource(R.string.translation_quran_downloading),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            } else if (dlState is DownloadState.Failed) {
+                                Text(
+                                    text = dlState.message,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.error
+                                )
+                            }
+                        }
+                    } else {
                         Text(
-                            text = "No translation language downloaded yet. Displaying verified Arabic Uthmani text.",
+                            text = stringResource(
+                                R.string.translation_quran_unavailable,
+                                uiState.translationLanguage.nativeName
+                            ),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSecondaryContainer,
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.padding(14.dp)
                         )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Button(
-                            onClick = onOpenLanguageLibrary,
-                            shape = RoundedCornerShape(14.dp),
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
-                        ) {
-                            Text("Languages")
-                        }
                     }
                 }
             }
@@ -505,7 +588,6 @@ fun QuranReaderScreen(
                     onPlayAyah = onPlayAyah,
                     onToggleBookmark = onToggleBookmark,
                     onOpenPageNavigator = { showJumpDialog = true },
-                    onOpenTranslationSelector = { showTranslationSheet = true },
                     modifier = Modifier
                         .fillMaxWidth()
                         .weight(1f)
@@ -529,70 +611,85 @@ fun QuranReaderScreen(
                             .asPaddingValues()
                             .calculateBottomPadding() + LocalBottomNavOverlayHeight.current + 14.dp
                     }
+                    val currentSurahNum = surah?.surahNumber ?: ayahs.first().surahNumber
 
-                    LazyColumn(
-                        state = listState,
+                    Box(
                         modifier = Modifier
                             .fillMaxWidth()
                             .weight(1f)
-                            .testTag("reader_ayah_list"),
-                        contentPadding = PaddingValues(
-                            start = 18.dp,
-                            end = 18.dp,
-                            top = 14.dp,
-                            bottom = listBottomPadding
-                        ),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                            .surahSwipeNavigation(
+                                enabled = surah != null,
+                                canSwipePrevious = currentSurahNum > 1,
+                                canSwipeNext = currentSurahNum < QuranCatalog.TOTAL_SURAHS,
+                                onNavigateNext = onNavigateNextSurah,
+                                onNavigatePrevious = onNavigatePreviousSurah
+                            )
+                            .testTag("reader_scrolling_viewport")
                     ) {
-                        // Index 0: Surah Banner Header
-                        if (surah != null) {
-                            item(key = "surah_header_${surah.surahNumber}") {
-                                ScrollingSurahHeaderCard(
-                                    surahNumber = surah.surahNumber,
-                                    arabicName = surah.arabicName,
-                                    englishName = surah.englishName,
-                                    englishMeaning = surah.englishMeaning,
-                                    revelationType = surah.revelationType,
-                                    ayahCount = surah.ayahCount
-                                )
-                            }
-                        }
+                        CompositionLocalProvider(LocalOverscrollConfiguration provides null) {
+                            LazyColumn(
+                                state = listState,
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .testTag("reader_ayah_list"),
+                                contentPadding = PaddingValues(
+                                    start = 18.dp,
+                                    end = 18.dp,
+                                    top = 14.dp,
+                                    bottom = listBottomPadding
+                                ),
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                // Index 0: Surah Banner Header
+                                if (surah != null) {
+                                    item(key = "surah_header_${surah.surahNumber}") {
+                                        ScrollingSurahHeaderCard(
+                                            surahNumber = surah.surahNumber,
+                                            arabicName = surah.arabicName,
+                                            englishName = surah.englishName,
+                                            englishMeaning = surah.englishMeaning,
+                                            revelationType = surah.revelationType,
+                                            ayahCount = surah.ayahCount
+                                        )
+                                    }
+                                }
 
-                        itemsIndexed(ayahs, key = { _, item -> item.globalNumber }) { _, ayah ->
-                            val isPlayingThisAyah = uiState.playbackState.activeGlobalAyah == ayah.globalNumber
-                            AyahReaderCard(
-                                ayah = ayah,
-                                arabicFontSizeSp = uiState.settings.arabicFontSizeSp,
-                                translationFontSizeSp = uiState.settings.translationFontSizeSp,
-                                isPlayingThisAyah = isPlayingThisAyah,
-                                isAudioPlaying = isPlayingThisAyah && uiState.playbackState.isPlaying,
-                                isAudioBuffering = isPlayingThisAyah && uiState.playbackState.isBuffering,
-                                onPlayPause = { onPlayAyah(ayah) },
-                                onToggleBookmark = {
-                                    onToggleBookmark(
-                                        ayah,
-                                        surah?.englishName ?: "Surah ${ayah.surahNumber}"
+                                itemsIndexed(
+                                    items = ayahs,
+                                    key = { _, item ->
+                                        "ayah_${item.surahNumber}_${item.ayahNumberInSurah}_${item.globalNumber}"
+                                    }
+                                ) { _, ayah ->
+                                    val isPlayingThisAyah =
+                                        uiState.playbackState.activeGlobalAyah == ayah.globalNumber &&
+                                            uiState.playbackState.activeSurahNumber == ayah.surahNumber
+                                    AyahReaderCard(
+                                        ayah = ayah,
+                                        arabicFontSizeSp = uiState.settings.arabicFontSizeSp,
+                                        translationFontSizeSp = uiState.settings.translationFontSizeSp,
+                                        isPlayingThisAyah = isPlayingThisAyah,
+                                        isAudioPlaying = isPlayingThisAyah && uiState.playbackState.isPlaying,
+                                        isAudioBuffering = isPlayingThisAyah && uiState.playbackState.isBuffering,
+                                        onPlayPause = { onPlayAyah(ayah) },
+                                        onToggleBookmark = {
+                                            onToggleBookmark(
+                                                ayah,
+                                                surah?.englishName ?: "Surah ${ayah.surahNumber}"
+                                            )
+                                        }
                                     )
                                 }
-                            )
-                        }
 
-                        // Surah Continuation Footer (Previous / Next Surah)
-                        if (surah != null) {
-                            item(key = "surah_footer_${surah.surahNumber}") {
-                                SurahContinuationFooter(
-                                    surahNumber = surah.surahNumber,
-                                    onPreviousSurah = {
-                                        if (surah.surahNumber > 1) {
-                                            onOpenSurah(surah.surahNumber - 1, 1)
-                                        }
-                                    },
-                                    onNextSurah = {
-                                        if (surah.surahNumber < QuranCatalog.TOTAL_SURAHS) {
-                                            onOpenSurah(surah.surahNumber + 1, 1)
-                                        }
+                                // Surah Continuation Footer (Previous / Next Surah)
+                                if (surah != null) {
+                                    item(key = "surah_footer_${surah.surahNumber}") {
+                                        SurahContinuationFooter(
+                                            surahNumber = surah.surahNumber,
+                                            onPreviousSurah = onNavigatePreviousSurah,
+                                            onNextSurah = onNavigateNextSurah
+                                        )
                                     }
-                                )
+                                }
                             }
                         }
                     }
@@ -613,47 +710,18 @@ fun QuranReaderScreen(
             }
         }
     }
-
-    if (showTranslationSheet) {
-        TranslationSelectorSheet(
-            uiState = uiState,
-            onDismiss = { showTranslationSheet = false },
-            onSelectArabicOnly = {
-                onSetDisplayMode(QuranDisplayMode.ARABIC_ONLY)
-                showTranslationSheet = false
-            },
-            onSelectSingleTranslation = { editionId ->
-                onSelectSingleTranslation(editionId)
-                onSetDisplayMode(QuranDisplayMode.ARABIC_SINGLE_TRANSLATION)
-                showTranslationSheet = false
-            },
-            onEnableMultiMode = {
-                onSetDisplayMode(QuranDisplayMode.ARABIC_MULTI_TRANSLATIONS)
-            },
-            onToggleMultiTranslation = onToggleMultiTranslation,
-            onOpenLanguageLibrary = {
-                showTranslationSheet = false
-                onOpenLanguageLibrary()
-            }
-        )
     }
 
     if (showSettingsSheet) {
         ReaderSettingsSheet(
             uiState = uiState,
             onDismiss = { showSettingsSheet = false },
-            onOpenLanguageLibrary = {
-                showSettingsSheet = false
-                onOpenLanguageLibrary()
-            },
             onOpenAudioSettings = {
                 showSettingsSheet = false
                 onOpenAudioSettings()
             },
             onSetReadingLayout = onSetReadingLayout,
-            onSetDisplayMode = onSetDisplayMode,
-            onSelectSingleTranslation = onSelectSingleTranslation,
-            onToggleMultiTranslation = onToggleMultiTranslation,
+            onSetMushafBookTheme = onSetMushafBookTheme,
             onSetArabicFontSize = onSetArabicFontSize,
             onSetTranslationFontSize = onSetTranslationFontSize,
             onSelectReciter = onSelectReciter
@@ -737,21 +805,23 @@ private fun ReadingModeSwitchPill(
                         horizontalArrangement = Arrangement.Center
                     ) {
                         Icon(
-                            imageVector = if (layout == QuranReadingLayout.MUSHAF) {
-                                VelichamIcons.BookOpen
-                            } else {
-                                VelichamIcons.AudioLines
+                            imageVector = when (layout) {
+                                QuranReadingLayout.MUSHAF_BOOK -> VelichamIcons.BookOpen
+                                QuranReadingLayout.MUSHAF -> VelichamIcons.FileText
+                                QuranReadingLayout.SCROLLING -> VelichamIcons.AudioLines
                             },
                             contentDescription = null,
                             tint = contentColor,
-                            modifier = Modifier.size(15.dp)
+                            modifier = Modifier.size(14.dp)
                         )
-                        Spacer(modifier = Modifier.width(6.dp))
+                        Spacer(modifier = Modifier.width(5.dp))
                         Text(
                             text = layout.label,
-                            style = MaterialTheme.typography.labelLarge,
+                            style = MaterialTheme.typography.labelMedium,
                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                            color = if (isSelected) CreamWhite else MaterialTheme.colorScheme.onSurfaceVariant
+                            color = if (isSelected) CreamWhite else MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
@@ -833,8 +903,10 @@ private fun SurahContinuationFooter(
                 color = MaterialTheme.colorScheme.surface,
                 modifier = Modifier
                     .weight(1f)
+                    .minimumInteractiveComponentSize()
                     .clip(RoundedCornerShape(18.dp))
                     .clickable(onClick = onPreviousSurah)
+                    .testTag("reader_prev_surah_button")
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 14.dp),
@@ -862,8 +934,10 @@ private fun SurahContinuationFooter(
                 color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.82f),
                 modifier = Modifier
                     .weight(1f)
+                    .minimumInteractiveComponentSize()
                     .clip(RoundedCornerShape(18.dp))
                     .clickable(onClick = onNextSurah)
+                    .testTag("reader_next_surah_button")
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 14.dp),

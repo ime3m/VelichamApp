@@ -23,6 +23,7 @@ import com.example.MainActivity
 import com.example.R
 import com.example.notifications.AdhanSoundHelper
 import com.example.notifications.DailyReminderReceiver
+import com.example.notifications.PrayerNotificationVisuals
 import com.example.ui.navigation.VelichamRoutes
 import com.google.common.collect.ImmutableList
 
@@ -231,7 +232,7 @@ class QuranMediaSessionService : MediaSessionService() {
                 this@QuranMediaSessionService,
                 AdhanSoundHelper.CHANNEL_QURAN_MEDIA
             )
-                .setSmallIcon(R.mipmap.ic_launcher_round)
+                .setSmallIcon(PrayerNotificationVisuals.SMALL_ICON_RES_ID)
                 .setLargeIcon(cachedArtworkBitmap)
                 .setContentTitle(surahTitle)
                 .setContentText(reciterSubtitle)

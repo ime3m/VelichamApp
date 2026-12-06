@@ -33,6 +33,11 @@ object CountryMethodMapper {
         "MY" to CalculationMethod.SINGAPORE,
         "ID" to CalculationMethod.SINGAPORE,
         "BN" to CalculationMethod.SINGAPORE,
+        "PH" to CalculationMethod.SINGAPORE,
+
+        // United Kingdom & Europe
+        "GB" to CalculationMethod.MUSLIM_WORLD_LEAGUE,
+        "UK" to CalculationMethod.MUSLIM_WORLD_LEAGUE,
 
         // Egypt, Africa, Levant
         "EG" to CalculationMethod.EGYPTIAN,
@@ -78,6 +83,11 @@ object CountryMethodMapper {
         "malaysia" to CalculationMethod.SINGAPORE,
         "indonesia" to CalculationMethod.SINGAPORE,
         "brunei" to CalculationMethod.SINGAPORE,
+        "philippines" to CalculationMethod.SINGAPORE,
+        "united kingdom" to CalculationMethod.MUSLIM_WORLD_LEAGUE,
+        "england" to CalculationMethod.MUSLIM_WORLD_LEAGUE,
+        "scotland" to CalculationMethod.MUSLIM_WORLD_LEAGUE,
+        "wales" to CalculationMethod.MUSLIM_WORLD_LEAGUE,
         "egypt" to CalculationMethod.EGYPTIAN,
         "sudan" to CalculationMethod.EGYPTIAN,
         "morocco" to CalculationMethod.EGYPTIAN,

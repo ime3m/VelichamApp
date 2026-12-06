@@ -57,6 +57,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.example.data.quran.db.SurahEntity
 import com.example.domain.model.JuzSummary
+import com.example.domain.model.MushafBookTheme
 import com.example.domain.model.QuranCatalog
 import com.example.domain.model.QuranDisplayMode
 import com.example.domain.model.QuranReadingLayout
@@ -327,12 +328,9 @@ fun ReaderNavigatorDialog(
 fun ReaderSettingsSheet(
     uiState: QuranUiState,
     onDismiss: () -> Unit,
-    onOpenLanguageLibrary: () -> Unit,
     onOpenAudioSettings: () -> Unit,
     onSetReadingLayout: (QuranReadingLayout) -> Unit,
-    onSetDisplayMode: (QuranDisplayMode) -> Unit,
-    onSelectSingleTranslation: (String) -> Unit,
-    onToggleMultiTranslation: (String, Boolean) -> Unit,
+    onSetMushafBookTheme: (MushafBookTheme) -> Unit,
     onSetArabicFontSize: (Float) -> Unit,
     onSetTranslationFontSize: (Float) -> Unit,
     onSelectReciter: (String) -> Unit
@@ -362,10 +360,15 @@ fun ReaderSettingsSheet(
             Text("Reading Layout", style = MaterialTheme.typography.titleMedium)
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 QuranReadingLayout.entries.forEach { layout ->
                     val selected = settings.readingLayout == layout
+                    val subtitle = when (layout) {
+                        QuranReadingLayout.MUSHAF_BOOK -> "Immersive spread"
+                        QuranReadingLayout.MUSHAF -> "604 pages"
+                        QuranReadingLayout.SCROLLING -> "Continuous Ayahs"
+                    }
                     Surface(
                         shape = RoundedCornerShape(16.dp),
                         color = if (selected) {
@@ -377,11 +380,13 @@ fun ReaderSettingsSheet(
                             .weight(1f)
                             .clip(RoundedCornerShape(16.dp))
                             .clickable { onSetReadingLayout(layout) }
+                            .testTag("settings_layout_${layout.name.lowercase()}")
                     ) {
-                        Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
+                        Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 11.dp)) {
                             Text(
                                 text = layout.label,
-                                style = MaterialTheme.typography.titleMedium,
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold,
                                 color = if (selected) {
                                     MaterialTheme.colorScheme.onPrimary
                                 } else {
@@ -389,14 +394,10 @@ fun ReaderSettingsSheet(
                                 }
                             )
                             Text(
-                                text = if (layout == QuranReadingLayout.MUSHAF) {
-                                    "604 Madani pages"
-                                } else {
-                                    "Continuous Ayahs"
-                                },
-                                style = MaterialTheme.typography.bodyMedium,
+                                text = subtitle,
+                                style = MaterialTheme.typography.bodySmall,
                                 color = if (selected) {
-                                    MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.8f)
+                                    MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.82f)
                                 } else {
                                     MaterialTheme.colorScheme.onSurfaceVariant
                                 }
@@ -406,114 +407,39 @@ fun ReaderSettingsSheet(
                 }
             }
 
-            HorizontalDivider(
-                thickness = 0.5.dp,
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
-            )
-
-            Text("Translation Mode", style = MaterialTheme.typography.titleMedium)
-            QuranDisplayMode.entries.forEach { mode ->
-                val selected = settings.displayMode == mode
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(14.dp))
-                        .clickable { onSetDisplayMode(mode) }
-                        .padding(vertical = 4.dp)
-                        .testTag("display_mode_${mode.name.lowercase()}"),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    RadioButton(selected = selected, onClick = { onSetDisplayMode(mode) })
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Column {
-                        Text(mode.label, style = MaterialTheme.typography.titleMedium)
-                        Text(
-                            mode.description,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-            }
-
-            if (settings.displayMode != QuranDisplayMode.ARABIC_ONLY) {
-                HorizontalDivider(
-                    thickness = 0.5.dp,
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
-                )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = if (settings.displayMode == QuranDisplayMode.ARABIC_SINGLE_TRANSLATION) {
-                            "Select Translation"
+            Text("Mushaf Book Theme", style = MaterialTheme.typography.titleMedium)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                MushafBookTheme.entries.forEach { theme ->
+                    val selected = settings.mushafBookTheme == theme
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = if (selected) {
+                            MaterialTheme.colorScheme.primary
                         } else {
-                            "Select Multiple Translations"
+                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f)
                         },
-                        style = MaterialTheme.typography.titleMedium
-                    )
-                    TextButton(onClick = onOpenLanguageLibrary) {
-                        Icon(
-                            imageVector = VelichamIcons.Languages,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text("Language Library")
-                    }
-                }
-
-                if (uiState.downloadedPackages.isEmpty()) {
-                    OutlinedButton(
-                        onClick = onOpenLanguageLibrary,
-                        shape = RoundedCornerShape(16.dp),
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(14.dp))
+                            .clickable { onSetMushafBookTheme(theme) }
+                            .testTag("settings_book_theme_${theme.name.lowercase()}")
                     ) {
-                        Text("Browse & Download Translations")
-                    }
-                } else {
-                    uiState.downloadedPackages.forEach { pkg ->
-                        val isChecked = settings.activeTranslationIds.contains(pkg.editionId)
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(12.dp))
-                                .clickable {
-                                    if (settings.displayMode == QuranDisplayMode.ARABIC_SINGLE_TRANSLATION) {
-                                        onSelectSingleTranslation(pkg.editionId)
-                                    } else {
-                                        onToggleMultiTranslation(pkg.editionId, !isChecked)
-                                    }
-                                }
-                                .padding(vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                        Box(
+                            modifier = Modifier.padding(vertical = 10.dp),
+                            contentAlignment = Alignment.Center
                         ) {
-                            if (settings.displayMode == QuranDisplayMode.ARABIC_SINGLE_TRANSLATION) {
-                                RadioButton(
-                                    selected = isChecked,
-                                    onClick = { onSelectSingleTranslation(pkg.editionId) }
-                                )
-                            } else {
-                                Checkbox(
-                                    checked = isChecked,
-                                    onCheckedChange = { onToggleMultiTranslation(pkg.editionId, it) }
-                                )
-                            }
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "${pkg.languageName} — ${pkg.editionName}",
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    fontWeight = FontWeight.Medium
-                                )
-                                Text(
-                                    text = pkg.translatorName,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
+                            Text(
+                                text = theme.label,
+                                style = MaterialTheme.typography.labelLarge,
+                                color = if (selected) {
+                                    MaterialTheme.colorScheme.onPrimary
+                                } else {
+                                    MaterialTheme.colorScheme.onSurface
+                                }
+                            )
                         }
                     }
                 }
@@ -583,6 +509,36 @@ fun ReaderSettingsSheet(
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text("${reciter.name} (${reciter.style})", style = MaterialTheme.typography.bodyLarge)
+                }
+            }
+
+            HorizontalDivider(
+                thickness = 0.5.dp,
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
+            )
+
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("quran_sources_attribution_card")
+            ) {
+                Column(
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text(
+                        text = "Sources & Attribution",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Text(
+                        text = "Uthmani Arabic text & 604 Madani page boundaries sourced from Tanzil Project & AlQuran Cloud (unmodified). Optional translations and audio recitations are retrieved via AlQuran Cloud & Islamic Network CDN. Arabic script rendered with Amiri Quran (SIL OFL 1.1).",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             }
         }

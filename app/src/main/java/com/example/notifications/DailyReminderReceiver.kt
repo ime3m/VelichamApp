@@ -13,7 +13,13 @@ import androidx.core.content.ContextCompat
 import com.example.MainActivity
 import com.example.R
 import com.example.data.reminders.DailyReminderRepository
+import com.example.domain.model.AppLanguage
 import com.example.domain.model.DailyIslamicReminder
+import com.example.domain.model.ReminderCategory
+import com.example.domain.model.TranslationLanguage
+import com.example.localization.AppLocaleManager
+import com.example.localization.ReligiousTranslationResolver
+import com.example.sharing.ShareLocalizationHelper
 import com.example.ui.navigation.VelichamRoutes
 import java.time.LocalDate
 
@@ -44,20 +50,16 @@ class DailyReminderReceiver : BroadcastReceiver() {
             val repo = DailyReminderRepository(context.applicationContext)
             val reminder = repo.getReminderForDateBlocking(targetDate) ?: return
 
-            val showEnglish = intent.getBooleanExtra(
-                EXTRA_SHOW_ENGLISH,
-                snapshot?.showEnglishMeaning ?: true
-            )
-            val showMalayalam = intent.getBooleanExtra(
-                EXTRA_SHOW_MALAYALAM,
-                snapshot?.showMalayalamMeaning ?: true
-            )
+            val appLanguage = AppLocaleManager.getSavedLanguageSync(context)
+            val translationLanguage = AppLocaleManager.getSavedTranslationLanguageSync(context)
+            val showMeanings = AppLocaleManager.getSavedShowMeaningsSync(context)
 
             postDailyReminderNotification(
                 context = context,
                 reminder = reminder,
-                showEnglish = showEnglish,
-                showMalayalam = showMalayalam,
+                appLanguage = appLanguage,
+                translationLanguage = translationLanguage,
+                showMeanings = showMeanings,
                 isTest = isTest
             )
 
@@ -80,8 +82,9 @@ class DailyReminderReceiver : BroadcastReceiver() {
     private fun postDailyReminderNotification(
         context: Context,
         reminder: DailyIslamicReminder,
-        showEnglish: Boolean,
-        showMalayalam: Boolean,
+        appLanguage: AppLanguage,
+        translationLanguage: TranslationLanguage,
+        showMeanings: Boolean,
         isTest: Boolean
     ) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -95,6 +98,7 @@ class DailyReminderReceiver : BroadcastReceiver() {
         AdhanSoundHelper.ensureAllChannels(context)
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
             ?: return
+        val loc = AppLocaleManager.localizedContextFromSaved(context)
 
         val openIntent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
@@ -107,30 +111,37 @@ class DailyReminderReceiver : BroadcastReceiver() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val titlePrefix = if (isTest) "Preview · " else ""
-        val title = "$titlePrefix${reminder.category.displayName} · ${reminder.title}"
+        val categoryLabel = when (reminder.category) {
+            ReminderCategory.QURAN_VERSE -> loc.getString(R.string.category_quran_verse)
+            ReminderCategory.HADITH -> loc.getString(R.string.category_hadith)
+            ReminderCategory.DAILY_DUA -> loc.getString(R.string.category_daily_dua)
+        }
+        val titlePrefix = if (isTest) loc.getString(R.string.notif_preview_prefix) else ""
+        val displayTitle = ShareLocalizationHelper.resolveReminderDisplayTitle(reminder, appLanguage)
+        val title = "$titlePrefix$categoryLabel · $displayTitle"
+
+        val resolved = ReligiousTranslationResolver.resolveDailyReflection(
+            reminder = reminder,
+            translationLanguage = translationLanguage,
+            showMeanings = showMeanings
+        )
 
         val bigTextBuilder = StringBuilder()
         bigTextBuilder.append(reminder.arabicText)
-        if (showEnglish && reminder.englishMeaning.isNotBlank()) {
-            bigTextBuilder.append("\n\n").append(reminder.englishMeaning)
-        }
-        if (showMalayalam && reminder.malayalamMeaning.isNotBlank()) {
-            bigTextBuilder.append("\n\n").append(reminder.malayalamMeaning)
+        resolved.visibleTranslations.forEach { item ->
+            bigTextBuilder.append("\n\n").append(item.text)
         }
         bigTextBuilder.append("\n\n— ").append(reminder.sourceReference)
 
-        val compactSummary = when {
-            showEnglish && reminder.englishMeaning.isNotBlank() ->
-                "${reminder.englishMeaning} — ${reminder.sourceReference}"
-            showMalayalam && reminder.malayalamMeaning.isNotBlank() ->
-                "${reminder.malayalamMeaning} — ${reminder.sourceReference}"
-            else ->
-                "${reminder.arabicText} — ${reminder.sourceReference}"
+        val primaryVisible = resolved.visibleTranslations.firstOrNull()?.text
+        val compactSummary = if (!primaryVisible.isNullOrBlank()) {
+            "$primaryVisible — ${reminder.sourceReference}"
+        } else {
+            "${reminder.arabicText} — ${reminder.sourceReference}"
         }
 
         val notification = NotificationCompat.Builder(context, AdhanSoundHelper.CHANNEL_DAILY_REMINDER)
-            .setSmallIcon(R.mipmap.ic_launcher_round)
+            .setSmallIcon(PrayerNotificationVisuals.SMALL_ICON_RES_ID)
             .setContentTitle(title)
             .setContentText(compactSummary)
             .setSubText(reminder.sourceReference)

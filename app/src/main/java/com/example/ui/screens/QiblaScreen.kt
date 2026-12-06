@@ -86,6 +86,7 @@ import com.example.domain.model.LocationSource
 import com.example.domain.model.UserLocation
 import com.example.ui.LocationLoadState
 import com.example.ui.VelichamUiState
+import com.example.ui.components.AnimatedActiveAdhanStatusPill
 import com.example.ui.components.LocalBottomNavOverlayHeight
 import com.example.ui.components.VelichamIcons
 import com.example.ui.theme.CreamWhite
@@ -114,6 +115,7 @@ fun QiblaScreen(
     onRequestGps: () -> Unit = {},
     onOpenAppSettings: () -> Unit = {},
     onDismissError: () -> Unit = {},
+    onReopenActiveAdhan: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -214,6 +216,19 @@ fun QiblaScreen(
                 onOpenLocationPicker = onOpenLocationPicker,
                 onRequestGps = onRequestGps
             )
+
+            Box(
+                modifier = Modifier.fillMaxWidth(),
+                contentAlignment = Alignment.CenterStart
+            ) {
+                AnimatedActiveAdhanStatusPill(
+                    activePlayback = uiState.activeAdhanPlayback,
+                    onClick = onReopenActiveAdhan,
+                    pillTestTag = "qibla_active_adhan_pill",
+                    textTestTag = "qibla_active_adhan_pill_text",
+                    modifier = Modifier.padding(top = 10.dp)
+                )
+            }
 
             AnimatedVisibility(
                 visible = uiState.locationLoadState is LocationLoadState.Error || uiState.permissionDeniedRecently,

@@ -140,6 +140,14 @@ interface QuranDao {
     ): Flow<List<AyahTranslationEntity>>
 
     @Query(
+        "SELECT * FROM ayah_translations WHERE surahNumber = :surahNumber AND editionId IN (:editionIds) ORDER BY ayahNumberInSurah ASC"
+    )
+    suspend fun getTranslationsForSurahSync(
+        surahNumber: Int,
+        editionIds: List<String>
+    ): List<AyahTranslationEntity>
+
+    @Query(
         """
         SELECT t.* FROM ayah_translations t
         INNER JOIN ayahs_arabic a ON t.globalNumber = a.globalNumber

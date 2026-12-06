@@ -10,6 +10,7 @@ import com.example.domain.model.AsrSchool
 import com.example.domain.model.CalculationMethod
 import com.example.domain.model.LocationSource
 import com.example.domain.model.PrayerName
+import com.example.domain.model.PrepReminderStyle
 import com.example.domain.model.UserLocation
 import com.example.domain.model.UserPreferences
 import com.example.notifications.NotificationStateStore
@@ -179,5 +180,57 @@ class PrayerPreparationReminderTest {
         receiver.onReceive(app, dhuhrIntent)
         assertFalse(NotificationStateStore.wasEventDelivered(app, dhuhrKey))
         assertEquals(1, shadowOf(notifManager).allNotifications.size)
+    }
+
+    @Test
+    fun `supports 30 minute pre-prayer lead and shifts overlapping prep reminder to avoid conflict`() {
+        val earlyMorning = ZonedDateTime.of(2026, 11, 30, 0, 10, 0, 0, chennai.zoneId).toInstant()
+        val prefs = UserPreferences(
+            location = chennai,
+            calculationMethod = CalculationMethod.KARACHI,
+            asrSchool = AsrSchool.SHAFI,
+            notificationsEnabled = true,
+            notificationMinutesBefore = 30,
+            prepReminderEnabled = true,
+            prepReminderStyle = PrepReminderStyle.SALAH_PREP,
+            prepEnabledPrayers = setOf(PrayerName.DHUHR),
+            prepMinutesPerPrayer = mapOf(PrayerName.DHUHR to 30)
+        )
+
+        scheduler.syncSchedule(
+            preferences = prefs,
+            reason = "test_conflict_guard",
+            forceReschedule = true,
+            now = earlyMorning
+        )
+
+        val todayAlerts = NotificationStateStore.loadSnapshot(app).scheduledAlerts
+            .filter { it.eventKey.startsWith("2026-11-30_DHUHR") }
+
+        val regularPre = todayAlerts.firstOrNull { it.isPrePrayer && !it.isWuduPrep }
+        val prepAlert = todayAlerts.firstOrNull { it.isWuduPrep }
+
+        assertTrue("30m pre-prayer alert must be scheduled", regularPre != null)
+        assertEquals(30, regularPre!!.leadMinutes)
+        assertTrue("Prep alert must be scheduled", prepAlert != null)
+        assertTrue("Overlapping prep alert must be flagged as adjusted", prepAlert!!.isPrepConflictAdjusted)
+        assertEquals("Overlapping 30m prep shifts to 35m before prayer", 35, prepAlert.leadMinutes)
+        assertTrue(prepAlert.triggerEpochMs < regularPre.triggerEpochMs)
+
+        // Verify SALAH_PREP copy differs cleanly from Wudu style
+        val salahCopy = PrayerNotificationCopyBuilder.buildCopy(
+            prayerName = "Dhuhr",
+            formattedPrayerTime = "12:15 PM",
+            prayerEpochMs = earlyMorning.toEpochMilli() + Duration.ofMinutes(35).toMillis(),
+            nowEpochMs = earlyMorning.toEpochMilli(),
+            isPrePrayer = true,
+            nextPrayerName = "Asr",
+            nextPrayerEpochMs = earlyMorning.toEpochMilli() + Duration.ofHours(3).toMillis(),
+            cityLabel = "Chennai, India",
+            isWuduPrep = true,
+            prepStyle = PrepReminderStyle.SALAH_PREP
+        )
+        assertFalse(salahCopy.title.contains("Wudu"))
+        assertTrue(salahCopy.title.startsWith("Dhuhr") && salahCopy.title.contains("Prepare"))
     }
 }

@@ -59,6 +59,14 @@ class QuranRepository(private val context: Context) {
         return dao.observeTranslationsForSurah(surahNumber, editionIds)
     }
 
+    suspend fun getTranslationsForSurahSync(
+        surahNumber: Int,
+        editionIds: List<String>
+    ): List<AyahTranslationEntity> = withContext(Dispatchers.IO) {
+        if (editionIds.isEmpty()) return@withContext emptyList()
+        dao.getTranslationsForSurahSync(surahNumber, editionIds)
+    }
+
     fun observeTranslationsForPages(
         pages: List<Int>,
         editionIds: List<String>

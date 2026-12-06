@@ -14,7 +14,8 @@ data class CityRecord(
     val countryCode: String,
     val latitude: Double,
     val longitude: Double,
-    val timeZoneId: String
+    val timeZoneId: String,
+    val region: String = ""
 ) {
     fun toUserLocation(source: LocationSource = LocationSource.MANUAL): UserLocation =
         UserLocation(
@@ -41,7 +42,9 @@ object CityGazetteer {
         CityRecord("Abu Dhabi", "United Arab Emirates", "AE", 24.4539, 54.3773, "Asia/Dubai"),
         CityRecord("Sharjah", "United Arab Emirates", "AE", 25.3463, 55.4209, "Asia/Dubai"),
         CityRecord("Doha", "Qatar", "QA", 25.2854, 51.5310, "Asia/Qatar"),
-        CityRecord("Kuwait City", "Kuwait", "KW", 29.3759, 47.9774, "Asia/Kuwait"),
+        CityRecord("Kuwait City", "Kuwait", "KW", 29.3759, 47.9774, "Asia/Kuwait", "Kuwait"),
+        CityRecord("Al Farwaniyah", "Kuwait", "KW", 29.2775, 47.9586, "Asia/Kuwait", "Kuwait"),
+        CityRecord("Salmiya", "Kuwait", "KW", 29.3339, 48.0761, "Asia/Kuwait", "Kuwait"),
         CityRecord("Manama", "Bahrain", "BH", 26.2285, 50.5860, "Asia/Bahrain"),
         CityRecord("Muscat", "Oman", "OM", 23.5880, 58.3829, "Asia/Muscat"),
         CityRecord("Sana'a", "Yemen", "YE", 15.3694, 44.1910, "Asia/Aden"),
@@ -60,11 +63,15 @@ object CityGazetteer {
         CityRecord("New Delhi", "India", "IN", 28.6139, 77.2090, "Asia/Kolkata"),
         CityRecord("Bengaluru", "India", "IN", 12.9716, 77.5946, "Asia/Kolkata"),
         CityRecord("Hyderabad", "India", "IN", 17.3850, 78.4867, "Asia/Kolkata"),
-        CityRecord("Kochi", "India", "IN", 9.9312, 76.2673, "Asia/Kolkata"),
+        CityRecord("Kochi", "India", "IN", 9.9312, 76.2673, "Asia/Kolkata", "Kerala"),
         CityRecord("Kolkata", "India", "IN", 22.5726, 88.3639, "Asia/Kolkata"),
         CityRecord("Lucknow", "India", "IN", 26.8467, 80.9462, "Asia/Kolkata"),
         CityRecord("Ahmedabad", "India", "IN", 23.0225, 72.5714, "Asia/Kolkata"),
-        CityRecord("Kozhikode", "India", "IN", 11.2588, 75.7804, "Asia/Kolkata"),
+        CityRecord("Kozhikode", "India", "IN", 11.2588, 75.7804, "Asia/Kolkata", "Kerala"),
+        CityRecord("Thiruvananthapuram", "India", "IN", 8.5241, 76.9366, "Asia/Kolkata", "Kerala"),
+        CityRecord("Thrissur", "India", "IN", 10.5276, 76.2144, "Asia/Kolkata", "Kerala"),
+        CityRecord("Malappuram", "India", "IN", 11.0510, 76.0711, "Asia/Kolkata", "Kerala"),
+        CityRecord("Kannur", "India", "IN", 11.8745, 75.3704, "Asia/Kolkata", "Kerala"),
         CityRecord("Karachi", "Pakistan", "PK", 24.8607, 67.0011, "Asia/Karachi"),
         CityRecord("Lahore", "Pakistan", "PK", 31.5204, 74.3587, "Asia/Karachi"),
         CityRecord("Islamabad", "Pakistan", "PK", 33.6844, 73.0479, "Asia/Karachi"),
@@ -238,6 +245,7 @@ object CityGazetteer {
         return cities.filter {
             it.city.lowercase().contains(trimmed) ||
                 it.country.lowercase().contains(trimmed) ||
+                it.region.lowercase().contains(trimmed) ||
                 it.countryCode.lowercase() == trimmed
         }.sortedByDescending {
             it.city.lowercase().startsWith(trimmed)

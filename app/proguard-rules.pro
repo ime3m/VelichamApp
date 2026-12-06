@@ -19,3 +19,8 @@
 # If you keep the line number information, uncomment this to
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
+
+# Preserve Jetpack Glance widget ActionCallback implementations
+-keep class * implements androidx.glance.appwidget.action.ActionCallback {
+    public <init>();
+}

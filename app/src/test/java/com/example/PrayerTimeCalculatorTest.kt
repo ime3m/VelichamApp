@@ -4,12 +4,14 @@ import com.example.domain.model.AsrSchool
 import com.example.domain.model.CalculationMethod
 import com.example.domain.model.LocationSource
 import com.example.domain.model.PrayerName
+import com.example.domain.model.PrayerTimeTarget
 import com.example.domain.model.UserLocation
 import com.example.domain.prayer.CountryMethodMapper
 import com.example.domain.prayer.PrayerTimeCalculator
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.Duration
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZonedDateTime
@@ -97,5 +99,61 @@ class PrayerTimeCalculatorTest {
 
         val jakartaBearing = PrayerTimeCalculator.calculateQiblaBearing(-6.2088, 106.8456)
         assertTrue("Jakarta Qibla should be ~295 deg WNW, got $jakartaBearing", jakartaBearing in 290.0..300.0)
+    }
+
+    @Test
+    fun `kuwait philippines saudi india uk and high latitudes compute valid chronological schedules across DST`() {
+        val cities = listOf(
+            UserLocation("Kuwait City", "Kuwait", "KW", 29.3759, 47.9774, "Asia/Kuwait", LocationSource.MANUAL),
+            UserLocation("Manila", "Philippines", "PH", 14.5995, 120.9842, "Asia/Manila", LocationSource.MANUAL),
+            UserLocation("Riyadh", "Saudi Arabia", "SA", 24.7136, 46.6753, "Asia/Riyadh", LocationSource.MANUAL),
+            UserLocation("Mumbai", "India", "IN", 19.0760, 72.8777, "Asia/Kolkata", LocationSource.MANUAL),
+            UserLocation("London", "United Kingdom", "GB", 51.5072, -0.1276, "Europe/London", LocationSource.MANUAL),
+            UserLocation("Oslo", "Norway", "NO", 59.9139, 10.7522, "Europe/Oslo", LocationSource.MANUAL)
+        )
+        assertEquals(CalculationMethod.SINGAPORE, CountryMethodMapper.methodForCountry("PH", "Philippines"))
+        assertEquals(CalculationMethod.KUWAIT, CountryMethodMapper.methodForCountry("KW", "Kuwait"))
+
+        val dstAndSolsticeDates = listOf(
+            LocalDate.of(2026, 3, 29), // Europe DST spring forward
+            LocalDate.of(2026, 6, 21), // Northern summer solstice (high latitude fallback)
+            LocalDate.of(2026, 10, 25), // Europe DST fall back
+            LocalDate.of(2026, 12, 21) // Northern winter solstice
+        )
+
+        for (city in cities) {
+            val method = CountryMethodMapper.methodForCountry(city.countryCode, city.country)
+            for (date in dstAndSolsticeDates) {
+                val times = PrayerTimeCalculator.calculateDailyTimes(date, city, method, AsrSchool.SHAFI)
+                assertTrue("Fajr < Sunrise for ${city.city} on $date", times.fajr.isBefore(times.sunrise))
+                assertTrue("Sunrise < Dhuhr for ${city.city} on $date", times.sunrise.isBefore(times.dhuhr))
+                assertTrue("Dhuhr < Asr for ${city.city} on $date", times.dhuhr.isBefore(times.asr))
+                assertTrue("Asr < Maghrib for ${city.city} on $date", times.asr.isBefore(times.maghrib))
+                assertTrue("Maghrib < Isha for ${city.city} on $date", times.maghrib.isBefore(times.isha))
+            }
+        }
+    }
+
+    @Test
+    fun `manual minute adjustments shift individual prayers accurately and clamp bounds`() {
+        val manila = UserLocation("Manila", "Philippines", "PH", 14.5995, 120.9842, "Asia/Manila", LocationSource.MANUAL)
+        val date = LocalDate.of(2026, 5, 15)
+        val base = PrayerTimeCalculator.calculateDailyTimes(date, manila, CalculationMethod.SINGAPORE, AsrSchool.SHAFI)
+        val adjusted = PrayerTimeCalculator.calculateDailyTimes(
+            date = date,
+            location = manila,
+            method = CalculationMethod.SINGAPORE,
+            asrSchool = AsrSchool.SHAFI,
+            minuteAdjustments = mapOf(
+                PrayerTimeTarget.FAJR to 5,
+                PrayerTimeTarget.MAGHRIB to -3,
+                PrayerTimeTarget.ISHA to 99 // should clamp to +30
+            )
+        )
+
+        assertEquals(5L, Duration.between(base.fajr, adjusted.fajr).toMinutes())
+        assertEquals(0L, Duration.between(base.dhuhr, adjusted.dhuhr).toMinutes())
+        assertEquals(-3L, Duration.between(base.maghrib, adjusted.maghrib).toMinutes())
+        assertEquals(30L, Duration.between(base.isha, adjusted.isha).toMinutes())
     }
 }

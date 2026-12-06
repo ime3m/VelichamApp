@@ -51,6 +51,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -59,14 +60,21 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
+import com.example.domain.model.AppLanguage
 import com.example.domain.model.DailyIslamicReminder
 import com.example.domain.model.DailyPrayerTimes
+import com.example.domain.model.DailyReminderPreferences
 import com.example.domain.model.LocationSource
 import com.example.domain.model.NextPrayerInfo
 import com.example.domain.model.PrayerName
+import com.example.domain.model.ReminderCategory
+import com.example.domain.model.TranslationLanguage
 import com.example.domain.model.UserLocation
+import com.example.localization.ReligiousTranslationResolver
 import com.example.ui.LocationLoadState
 import com.example.ui.VelichamUiState
+import com.example.ui.components.AnimatedActiveAdhanStatusPill
 import com.example.ui.components.CrescentStarEmblem
 import com.example.ui.components.LocalBottomNavOverlayHeight
 import com.example.ui.components.VelichamIcons
@@ -95,6 +103,12 @@ fun HomeScreen(
     onOpenNotifications: () -> Unit = onOpenSettings,
     onOpenDailyReminders: () -> Unit = {},
     onOpenQazaTracker: () -> Unit = {},
+    onOpenIslamicTools: () -> Unit = {},
+    onOpenAdhkar: () -> Unit = {},
+    onOpenTasbih: () -> Unit = {},
+    onOpenDuaLibrary: () -> Unit = {},
+    onOpenRamadan: () -> Unit = {},
+    onReopenActiveAdhan: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val location = uiState.preferences.location
@@ -121,6 +135,14 @@ fun HomeScreen(
                 onOpenLocationPicker = onOpenLocationPicker,
                 onRequestGps = onRequestGps,
                 onOpenSettings = onOpenSettings
+            )
+
+            AnimatedActiveAdhanStatusPill(
+                activePlayback = uiState.activeAdhanPlayback,
+                onClick = onReopenActiveAdhan,
+                pillTestTag = "home_active_adhan_pill",
+                textTestTag = "home_active_adhan_pill_text",
+                modifier = Modifier.padding(top = 10.dp)
             )
 
             Spacer(modifier = Modifier.height(16.dp))
@@ -150,11 +172,11 @@ fun HomeScreen(
 
             when {
                 !uiState.isReady -> {
-                    LoadingStateCard(title = "Loading preferences...")
+                    LoadingStateCard(title = stringResource(R.string.home_loading_preferences))
                 }
 
                 location == null && uiState.locationLoadState is LocationLoadState.DetectingGps -> {
-                    LoadingStateCard(title = "Detecting your location and timezone...")
+                    LoadingStateCard(title = stringResource(R.string.home_detecting_location))
                 }
 
                 location == null -> {
@@ -201,11 +223,21 @@ fun HomeScreen(
                 Spacer(modifier = Modifier.height(14.dp))
                 DailyReminderPreviewCard(
                     reminder = uiState.todayReminder,
-                    showEnglish = uiState.preferences.dailyReminder.showEnglishMeaning,
-                    showMalayalam = uiState.preferences.dailyReminder.showMalayalamMeaning,
+                    appLanguage = uiState.preferences.appLanguage,
+                    translationLanguage = uiState.preferences.translationLanguage,
+                    showMeanings = uiState.preferences.showMeanings,
                     onOpenDailyReminders = onOpenDailyReminders
                 )
             }
+
+            Spacer(modifier = Modifier.height(14.dp))
+            IslamicToolsHomeCard(
+                onOpenIslamicTools = onOpenIslamicTools,
+                onOpenAdhkar = onOpenAdhkar,
+                onOpenTasbih = onOpenTasbih,
+                onOpenDuaLibrary = onOpenDuaLibrary,
+                onOpenRamadan = onOpenRamadan
+            )
 
             Spacer(modifier = Modifier.height(14.dp))
             QazaSummaryHomeCard(
@@ -260,7 +292,7 @@ private fun ModernLocationHeader(
             ) {
                 Icon(
                     imageVector = VelichamIcons.MapPin,
-                    contentDescription = "Current location",
+                    contentDescription = stringResource(R.string.cd_select_location),
                     tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(17.dp)
                 )
@@ -268,7 +300,7 @@ private fun ModernLocationHeader(
                 Column(modifier = Modifier.weight(1f, fill = false)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            text = location?.city ?: "Select Location",
+                            text = location?.city ?: stringResource(R.string.location_empty_title),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.onSurface,
@@ -278,7 +310,7 @@ private fun ModernLocationHeader(
                         Spacer(modifier = Modifier.width(4.dp))
                         Icon(
                             imageVector = VelichamIcons.ChevronDown,
-                            contentDescription = "Change city",
+                            contentDescription = stringResource(R.string.cd_select_location),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(15.dp)
                         )
@@ -288,7 +320,7 @@ private fun ModernLocationHeader(
                             val badge = if (location.source == LocationSource.GPS) "GPS" else "Manual"
                             "${location.country} · $badge"
                         } else {
-                            "Detect GPS or pick city"
+                            stringResource(R.string.action_search_city)
                         },
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -320,7 +352,7 @@ private fun ModernLocationHeader(
                 } else {
                     Icon(
                         imageVector = VelichamIcons.LocateFixed,
-                        contentDescription = "Detect GPS location",
+                        contentDescription = stringResource(R.string.cd_refresh_gps),
                         tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(19.dp)
                     )
@@ -333,7 +365,7 @@ private fun ModernLocationHeader(
             ) {
                 Icon(
                     imageVector = VelichamIcons.Sliders,
-                    contentDescription = "Open settings",
+                    contentDescription = stringResource(R.string.cd_open_settings),
                     tint = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.size(19.dp)
                 )
@@ -435,7 +467,7 @@ private fun HeroCountdownCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = if (nextPrayer.isTomorrow) "NEXT · TOMORROW" else "NEXT PRAYER",
+                    text = stringResource(R.string.home_next_prayer).uppercase(),
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.SemiBold,
                     letterSpacing = 1.6.sp,
@@ -467,7 +499,7 @@ private fun HeroCountdownCard(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = nextPrayer.prayer.displayName,
+                        text = localizedPrayerName(nextPrayer.prayer),
                         style = MaterialTheme.typography.displayMedium,
                         color = CreamWhite,
                         modifier = Modifier.testTag("next_prayer_name")
@@ -584,7 +616,7 @@ private fun DateNavigatorPill(
             ) {
                 Icon(
                     imageVector = VelichamIcons.ChevronLeft,
-                    contentDescription = "Previous day",
+                    contentDescription = stringResource(R.string.cd_previous_day),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(19.dp)
                 )
@@ -600,7 +632,7 @@ private fun DateNavigatorPill(
             ) {
                 Text(
                     text = if (isToday) {
-                        "Today · ${uiState.displayedDate.format(dateFormatter)}"
+                        "${stringResource(R.string.home_today)} · ${uiState.displayedDate.format(dateFormatter)}"
                     } else {
                         uiState.displayedDate.format(dateFormatter)
                     },
@@ -612,7 +644,7 @@ private fun DateNavigatorPill(
                     text = if (isToday) {
                         uiState.hijriDate.formatted
                     } else {
-                        "${uiState.hijriDate.formatted} · Return to Today"
+                        "${uiState.hijriDate.formatted} · ${stringResource(R.string.home_today)}"
                     },
                     style = MaterialTheme.typography.labelMedium,
                     color = if (isToday) {
@@ -631,7 +663,7 @@ private fun DateNavigatorPill(
             ) {
                 Icon(
                     imageVector = VelichamIcons.ChevronRight,
-                    contentDescription = "Next day",
+                    contentDescription = stringResource(R.string.cd_next_day),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(19.dp)
                 )
@@ -789,7 +821,7 @@ private fun PrayerRowItem(
             Column {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        text = prayer.displayName,
+                        text = localizedPrayerName(prayer),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
                         color = contentColor
@@ -876,7 +908,7 @@ private fun SunriseInlineRow(sunriseTime: String) {
             )
             Spacer(modifier = Modifier.width(8.dp))
             Text(
-                text = "Sunrise (Fajr ends)",
+                text = stringResource(R.string.prayer_sunrise),
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -927,7 +959,7 @@ private fun EmptyLocationCard(
             Spacer(modifier = Modifier.height(18.dp))
 
             Text(
-                text = "Set Your Location for Prayer Times",
+                text = stringResource(R.string.location_empty_title),
                 style = MaterialTheme.typography.headlineLarge,
                 color = MaterialTheme.colorScheme.onSurface,
                 textAlign = TextAlign.Center
@@ -936,7 +968,7 @@ private fun EmptyLocationCard(
             Spacer(modifier = Modifier.height(10.dp))
 
             Text(
-                text = "VELICHAM calculates accurate daily prayer times offline from your coordinates, local date, and timezone.",
+                text = stringResource(R.string.location_empty_body),
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center
@@ -961,11 +993,7 @@ private fun EmptyLocationCard(
                         )
                         Spacer(modifier = Modifier.width(10.dp))
                         Text(
-                            text = if (permissionDeniedPermanently) {
-                                "Location permission is turned off. Search your city manually below or enable it in App Settings."
-                            } else {
-                                "Location permission was declined. You can still select your city manually below."
-                            },
+                            text = stringResource(R.string.permission_denied_body),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSecondaryContainer
                         )
@@ -989,7 +1017,7 @@ private fun EmptyLocationCard(
                     modifier = Modifier.size(18.dp)
                 )
                 Spacer(modifier = Modifier.width(8.dp))
-                Text("Detect My Location")
+                Text(stringResource(R.string.action_detect_gps))
             }
 
             Spacer(modifier = Modifier.height(10.dp))
@@ -1008,13 +1036,13 @@ private fun EmptyLocationCard(
                     modifier = Modifier.size(18.dp)
                 )
                 Spacer(modifier = Modifier.width(8.dp))
-                Text("Search City & Country")
+                Text(stringResource(R.string.action_search_city))
             }
 
             if (permissionDeniedPermanently) {
                 Spacer(modifier = Modifier.height(8.dp))
                 TextButton(onClick = onOpenAppSettings) {
-                    Text("Open App Settings")
+                    Text(stringResource(R.string.action_open_app_settings))
                 }
             }
         }
@@ -1084,19 +1112,19 @@ private fun LocationErrorBanner(
                     onClick = onRetryGps,
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
                 ) {
-                    Text("Retry GPS", style = MaterialTheme.typography.labelMedium)
+                    Text(stringResource(R.string.action_retry), style = MaterialTheme.typography.labelMedium)
                 }
                 OutlinedButton(
                     onClick = onSearchCity,
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
                 ) {
-                    Text("Choose City", style = MaterialTheme.typography.labelMedium)
+                    Text(stringResource(R.string.settings_search_city), style = MaterialTheme.typography.labelMedium)
                 }
                 TextButton(
                     onClick = onDismiss,
                     contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
                 ) {
-                    Text("Dismiss", style = MaterialTheme.typography.labelMedium)
+                    Text(stringResource(R.string.action_close), style = MaterialTheme.typography.labelMedium)
                 }
             }
         }
@@ -1122,11 +1150,7 @@ private fun PermissionDeclinedBanner(
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Text(
-                text = if (permanentlyDenied) {
-                    "GPS permission disabled. Using your selected city."
-                } else {
-                    "GPS permission declined. Using your selected city."
-                },
+                text = stringResource(R.string.permission_denied_body),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSecondaryContainer,
                 modifier = Modifier.weight(1f)
@@ -1136,7 +1160,13 @@ private fun PermissionDeclinedBanner(
                 onClick = if (permanentlyDenied) onOpenAppSettings else onSearchCity,
                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
             ) {
-                Text(if (permanentlyDenied) "Settings" else "Change City")
+                Text(
+                    if (permanentlyDenied) {
+                        stringResource(R.string.action_open_app_settings)
+                    } else {
+                        stringResource(R.string.settings_search_city)
+                    }
+                )
             }
         }
     }
@@ -1145,10 +1175,21 @@ private fun PermissionDeclinedBanner(
 @Composable
 private fun DailyReminderPreviewCard(
     reminder: DailyIslamicReminder,
-    showEnglish: Boolean,
-    showMalayalam: Boolean,
+    appLanguage: AppLanguage,
+    translationLanguage: TranslationLanguage,
+    showMeanings: Boolean,
     onOpenDailyReminders: () -> Unit
 ) {
+    val resolved = ReligiousTranslationResolver.resolveDailyReflection(
+        reminder = reminder,
+        translationLanguage = translationLanguage,
+        showMeanings = showMeanings
+    )
+    val categoryLabel = when (reminder.category) {
+        ReminderCategory.QURAN_VERSE -> stringResource(R.string.category_quran_verse)
+        ReminderCategory.HADITH -> stringResource(R.string.category_hadith)
+        ReminderCategory.DAILY_DUA -> stringResource(R.string.category_daily_dua)
+    }
     val shape = RoundedCornerShape(24.dp)
     Surface(
         shape = shape,
@@ -1189,14 +1230,17 @@ private fun DailyReminderPreviewCard(
                     Spacer(modifier = Modifier.width(10.dp))
                     Column {
                         Text(
-                            text = "DAILY REFLECTION · ${reminder.category.badgeLabel.uppercase()}",
+                            text = "${stringResource(R.string.home_daily_reflection)} · $categoryLabel",
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.SemiBold,
                             letterSpacing = 0.8.sp,
                             color = MaterialTheme.colorScheme.primary
                         )
                         Text(
-                            text = reminder.title,
+                            text = com.example.sharing.ShareLocalizationHelper.resolveReminderDisplayTitle(
+                                reminder = reminder,
+                                appLanguage = appLanguage
+                            ),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.onSurface,
@@ -1207,7 +1251,7 @@ private fun DailyReminderPreviewCard(
                 }
                 Icon(
                     imageVector = VelichamIcons.ChevronRight,
-                    contentDescription = "Open daily reminders",
+                    contentDescription = stringResource(R.string.home_daily_reflection),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(18.dp)
                 )
@@ -1232,16 +1276,24 @@ private fun DailyReminderPreviewCard(
                 )
             }
 
-            val previewMeaning = when {
-                showEnglish && reminder.englishMeaning.isNotBlank() -> reminder.englishMeaning
-                showMalayalam && reminder.malayalamMeaning.isNotBlank() -> reminder.malayalamMeaning
-                else -> null
-            }
-            if (previewMeaning != null) {
+            val previewTranslation = resolved.visibleTranslations.firstOrNull()
+            if (previewTranslation != null) {
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
-                    text = previewMeaning,
+                    text = previewTranslation.text,
                     style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            } else if (resolved.unavailableSelectedLanguage != null) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = stringResource(
+                        R.string.translation_unavailable_for_lang,
+                        resolved.unavailableSelectedLanguage.nativeName
+                    ),
+                    style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
@@ -1306,7 +1358,7 @@ private fun QazaSummaryHomeCard(
                 Spacer(modifier = Modifier.width(12.dp))
                 Column {
                     Text(
-                        text = "Qaza Prayer Tracker",
+                        text = stringResource(R.string.home_qaza_tracker),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onSurface
@@ -1333,6 +1385,176 @@ private fun QazaSummaryHomeCard(
             )
         }
     }
+}
+
+@Composable
+private fun IslamicToolsHomeCard(
+    onOpenIslamicTools: () -> Unit,
+    onOpenAdhkar: () -> Unit,
+    onOpenTasbih: () -> Unit,
+    onOpenDuaLibrary: () -> Unit,
+    onOpenRamadan: () -> Unit
+) {
+    val shape = RoundedCornerShape(24.dp)
+    Surface(
+        shape = shape,
+        color = MaterialTheme.colorScheme.surface,
+        modifier = Modifier
+            .fillMaxWidth()
+            .shadow(
+                elevation = 4.dp,
+                shape = shape,
+                ambientColor = DeepEmeraldDark.copy(alpha = 0.06f),
+                spotColor = DeepEmeraldDark.copy(alpha = 0.09f)
+            )
+            .testTag("home_islamic_tools_card")
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 18.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .clickable(onClick = onOpenIslamicTools)
+                    .testTag("home_open_islamic_tools_hub"),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = VelichamIcons.LayoutGrid,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(17.dp)
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Column {
+                        Text(
+                            text = stringResource(R.string.home_islamic_tools),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = listOf(
+                                stringResource(R.string.tool_adhkar),
+                                stringResource(R.string.tool_tasbih),
+                                stringResource(R.string.tool_duas),
+                                stringResource(R.string.tool_ramadan)
+                            ).joinToString(" · "),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+                Icon(
+                    imageVector = VelichamIcons.ChevronRight,
+                    contentDescription = stringResource(R.string.home_islamic_tools),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                HomeToolShortcutPill(
+                    icon = VelichamIcons.Sunrise,
+                    label = stringResource(R.string.tool_adhkar),
+                    onClick = onOpenAdhkar,
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("home_shortcut_adhkar")
+                )
+                HomeToolShortcutPill(
+                    icon = VelichamIcons.Sparkles,
+                    label = stringResource(R.string.tool_tasbih),
+                    onClick = onOpenTasbih,
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("home_shortcut_tasbih")
+                )
+                HomeToolShortcutPill(
+                    icon = VelichamIcons.BookOpen,
+                    label = stringResource(R.string.tool_duas),
+                    onClick = onOpenDuaLibrary,
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("home_shortcut_duas")
+                )
+                HomeToolShortcutPill(
+                    icon = VelichamIcons.MoonStar,
+                    label = stringResource(R.string.tool_ramadan),
+                    onClick = onOpenRamadan,
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("home_shortcut_ramadan")
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun HomeToolShortcutPill(
+    icon: ImageVector,
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.48f),
+        modifier = modifier
+            .minimumInteractiveComponentSize()
+            .clip(RoundedCornerShape(16.dp))
+            .clickable(onClick = onClick)
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = label,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(18.dp)
+            )
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+@Composable
+private fun localizedPrayerName(prayer: PrayerName): String = when (prayer) {
+    PrayerName.FAJR -> stringResource(R.string.prayer_fajr)
+    PrayerName.DHUHR -> stringResource(R.string.prayer_dhuhr)
+    PrayerName.ASR -> stringResource(R.string.prayer_asr)
+    PrayerName.MAGHRIB -> stringResource(R.string.prayer_maghrib)
+    PrayerName.ISHA -> stringResource(R.string.prayer_isha)
 }
 
 private fun iconForPrayer(prayer: PrayerName): ImageVector = when (prayer) {

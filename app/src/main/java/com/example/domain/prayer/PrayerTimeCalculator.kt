@@ -5,6 +5,7 @@ import com.example.domain.model.CalculationMethod
 import com.example.domain.model.DailyPrayerTimes
 import com.example.domain.model.NextPrayerInfo
 import com.example.domain.model.PrayerName
+import com.example.domain.model.PrayerTimeTarget
 import com.example.domain.model.UserLocation
 import java.time.Duration
 import java.time.Instant
@@ -38,7 +39,8 @@ object PrayerTimeCalculator {
         date: LocalDate,
         location: UserLocation,
         method: CalculationMethod,
-        asrSchool: AsrSchool
+        asrSchool: AsrSchool,
+        minuteAdjustments: Map<PrayerTimeTarget, Int> = emptyMap()
     ): DailyPrayerTimes {
         return calculateDailyTimes(
             date = date,
@@ -46,7 +48,8 @@ object PrayerTimeCalculator {
             longitude = location.longitude,
             zoneId = location.zoneId,
             method = method,
-            asrSchool = asrSchool
+            asrSchool = asrSchool,
+            minuteAdjustments = minuteAdjustments
         )
     }
 
@@ -56,7 +59,8 @@ object PrayerTimeCalculator {
         longitude: Double,
         zoneId: ZoneId,
         method: CalculationMethod,
-        asrSchool: AsrSchool
+        asrSchool: AsrSchool,
+        minuteAdjustments: Map<PrayerTimeTarget, Int> = emptyMap()
     ): DailyPrayerTimes {
         val safeLat = latitude.coerceIn(-89.9, 89.9)
         val referenceOffset = zoneId.rules.getOffset(date.atTime(12, 0))
@@ -167,15 +171,18 @@ object PrayerTimeCalculator {
             return baseInstant.plusSeconds(secondsOffset).atZone(zoneId)
         }
 
+        fun adjustMinutes(target: PrayerTimeTarget): Long =
+            (minuteAdjustments[target] ?: 0).coerceIn(-30, 30).toLong()
+
         return DailyPrayerTimes(
             date = date,
             timeZoneId = zoneId.id,
-            fajr = toZonedDateTime(fajrH),
-            sunrise = toZonedDateTime(sunriseH),
-            dhuhr = toZonedDateTime(dhuhrAdjustedH),
-            asr = toZonedDateTime(asrH),
-            maghrib = toZonedDateTime(maghribH),
-            isha = toZonedDateTime(ishaH),
+            fajr = toZonedDateTime(fajrH).plusMinutes(adjustMinutes(PrayerTimeTarget.FAJR)),
+            sunrise = toZonedDateTime(sunriseH).plusMinutes(adjustMinutes(PrayerTimeTarget.SUNRISE)),
+            dhuhr = toZonedDateTime(dhuhrAdjustedH).plusMinutes(adjustMinutes(PrayerTimeTarget.DHUHR)),
+            asr = toZonedDateTime(asrH).plusMinutes(adjustMinutes(PrayerTimeTarget.ASR)),
+            maghrib = toZonedDateTime(maghribH).plusMinutes(adjustMinutes(PrayerTimeTarget.MAGHRIB)),
+            isha = toZonedDateTime(ishaH).plusMinutes(adjustMinutes(PrayerTimeTarget.ISHA)),
             method = method,
             asrSchool = asrSchool
         )
@@ -185,12 +192,13 @@ object PrayerTimeCalculator {
         now: Instant,
         location: UserLocation,
         method: CalculationMethod,
-        asrSchool: AsrSchool
+        asrSchool: AsrSchool,
+        minuteAdjustments: Map<PrayerTimeTarget, Int> = emptyMap()
     ): NextPrayerInfo {
         val zone = location.zoneId
         val localNow = now.atZone(zone)
         val today = localNow.toLocalDate()
-        val todayTimes = calculateDailyTimes(today, location, method, asrSchool)
+        val todayTimes = calculateDailyTimes(today, location, method, asrSchool, minuteAdjustments)
 
         val upcomingToday = todayTimes.orderedPrayers()
             .firstOrNull { (_, time) -> !time.toInstant().isBefore(now) }
@@ -204,7 +212,7 @@ object PrayerTimeCalculator {
             )
         } else {
             val tomorrow = today.plusDays(1)
-            val tomorrowTimes = calculateDailyTimes(tomorrow, location, method, asrSchool)
+            val tomorrowTimes = calculateDailyTimes(tomorrow, location, method, asrSchool, minuteAdjustments)
             NextPrayerInfo(
                 prayer = PrayerName.FAJR,
                 time = tomorrowTimes.fajr,

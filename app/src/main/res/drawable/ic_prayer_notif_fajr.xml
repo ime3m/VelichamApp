@@ -1,0 +1,155 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="96dp"
+    android:height="96dp"
+    android:viewportWidth="96"
+    android:viewportHeight="96">
+
+    <!-- Purple-blue dawn sky gradient -->
+    <path android:pathData="M0,0 L96,0 L96,96 L0,96 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:startX="48"
+                android:startY="0"
+                android:endX="48"
+                android:endY="96"
+                android:type="linear">
+                <item android:offset="0.0" android:color="#FF15123B" />
+                <item android:offset="0.42" android:color="#FF342975" />
+                <item android:offset="0.74" android:color="#FF6D4896" />
+                <item android:offset="1.0" android:color="#FFB66F9A" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Soft dawn horizon glow behind mosque -->
+    <path android:pathData="M0,52 L96,52 L96,84 L0,84 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:centerX="48"
+                android:centerY="72"
+                android:gradientRadius="44"
+                android:type="radial">
+                <item android:offset="0.0" android:color="#88E69CC1" />
+                <item android:offset="0.6" android:color="#339A5CA8" />
+                <item android:offset="1.0" android:color="#00342975" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Dawn stars -->
+    <path
+        android:fillColor="#E0F0F4FF"
+        android:pathData="M14,16 m-1.1,0 a1.1,1.1 0 1,0 2.2,0 a1.1,1.1 0 1,0 -2.2,0" />
+    <path
+        android:fillColor="#B8DCE8FF"
+        android:pathData="M78,15 m-1.2,0 a1.2,1.2 0 1,0 2.4,0 a1.2,1.2 0 1,0 -2.4,0" />
+    <path
+        android:fillColor="#C0F4E8FF"
+        android:pathData="M62,11 m-0.9,0 a0.9,0.9 0 1,0 1.8,0 a0.9,0.9 0 1,0 -1.8,0" />
+    <path
+        android:fillColor="#99D6E4FF"
+        android:pathData="M84,28 m-0.9,0 a0.9,0.9 0 1,0 1.8,0 a0.9,0.9 0 1,0 -1.8,0" />
+    <path
+        android:fillColor="#A0F0E4FF"
+        android:pathData="M24,28 m-0.8,0 a0.8,0.8 0 1,0 1.6,0 a0.8,0.8 0 1,0 -1.6,0" />
+
+    <!-- Delicate dawn crescent moon -->
+    <path
+        android:fillColor="#FFF7E4B5"
+        android:pathData="M34.5,14.5 C30.8,15.3 28.2,18.6 28.4,22.4 C28.6,26.6 32.1,29.8 36.3,29.6 C38.0,29.5 39.5,28.9 40.7,27.9 C39.5,28.2 38.2,28.2 36.9,27.7 C33.8,26.5 32.1,23.2 33.0,19.9 C33.5,17.7 35.1,16.0 37.0,15.1 C36.2,14.6 35.4,14.3 34.5,14.5 Z" />
+
+    <!-- Soft distant clouds -->
+    <path
+        android:fillColor="#26E8C8E8"
+        android:pathData="M4,46 Q16,41 28,45 Q38,48 48,46 L48,51 L4,51 Z" />
+    <path
+        android:fillColor="#22D8B8E6"
+        android:pathData="M56,42 Q70,37 82,41 Q90,43 96,42 L96,47 L56,47 Z" />
+
+    <!-- Left minaret -->
+    <path
+        android:fillColor="#FF1B153E"
+        android:pathData="M16,74 L16,40 L14.5,38 L14.5,36.5 L21.5,36.5 L21.5,38 L20,40 L20,74 Z" />
+    <path
+        android:fillColor="#FF251E54"
+        android:pathData="M16,36.5 C16,32.5 18,30.5 18,29 C18,30.5 20,32.5 20,36.5 Z" />
+    <path
+        android:fillColor="#FFF4C86C"
+        android:pathData="M17.5,26.5 L18.5,26.5 L18.5,29.5 L17.5,29.5 Z" />
+
+    <!-- Right tall minaret -->
+    <path
+        android:fillColor="#FF1B153E"
+        android:pathData="M75,74 L75,32 L73.2,30 L73.2,28.4 L80.8,28.4 L80.8,30 L79,32 L79,74 Z" />
+    <path
+        android:fillColor="#FF251E54"
+        android:pathData="M75,28.4 C75,24.2 77,22.2 77,20.5 C77,22.2 79,24.2 79,28.4 Z" />
+    <path
+        android:fillColor="#FFF4C86C"
+        android:pathData="M76.5,17.8 L77.5,17.8 L77.5,21 L76.5,21 Z" />
+
+    <!-- Side domes -->
+    <path
+        android:fillColor="#FF231B50"
+        android:pathData="M24,62 C24,55 31,52 34,55 L34,64 L24,64 Z" />
+    <path
+        android:fillColor="#FF231B50"
+        android:pathData="M62,64 L62,55 C65,52 72,55 72,62 L72,64 Z" />
+
+    <!-- Central dome with subtle dawn sheen -->
+    <path android:pathData="M31,61 C31,47 39,40 48,37.5 C57,40 65,47 65,61 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:startX="36"
+                android:startY="38"
+                android:endX="62"
+                android:endY="61"
+                android:type="linear">
+                <item android:offset="0.0" android:color="#FF4B3C8E" />
+                <item android:offset="0.55" android:color="#FF28205A" />
+                <item android:offset="1.0" android:color="#FF19133C" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- Central dome finial -->
+    <path
+        android:fillColor="#FFF5CC74"
+        android:pathData="M47.4,32.5 L48.6,32.5 L48.6,38.0 L47.4,38.0 Z" />
+
+    <!-- Mosque main hall -->
+    <path
+        android:fillColor="#FF1A143C"
+        android:pathData="M21,61 L75,61 L75,80 L21,80 Z" />
+    <!-- Subtle cornice trim -->
+    <path
+        android:fillColor="#FF594596"
+        android:pathData="M20,60.5 L76,60.5 L76,62.3 L20,62.3 Z" />
+
+    <!-- Warm glowing arched doorway & windows -->
+    <path
+        android:fillColor="#FFFFD479"
+        android:pathData="M43.5,80 L43.5,69.5 C43.5,66.2 48,64.2 48,64.2 C48,64.2 52.5,66.2 52.5,69.5 L52.5,80 Z" />
+    <path
+        android:fillColor="#FFE8B056"
+        android:pathData="M34.5,77 L34.5,70.5 C34.5,68.4 37.5,67.2 37.5,67.2 C37.5,67.2 40.5,68.4 40.5,70.5 L40.5,77 Z" />
+    <path
+        android:fillColor="#FFE8B056"
+        android:pathData="M55.5,77 L55.5,70.5 C55.5,68.4 58.5,67.2 58.5,67.2 C58.5,67.2 61.5,68.4 61.5,70.5 L61.5,77 Z" />
+    <path
+        android:fillColor="#FFD49A4A"
+        android:pathData="M26,76 L26,71.2 C26,69.5 28.5,68.6 28.5,68.6 C28.5,68.6 31,69.5 31,71.2 L31,76 Z" />
+    <path
+        android:fillColor="#FFD49A4A"
+        android:pathData="M65,76 L65,71.2 C65,69.5 67.5,68.6 67.5,68.6 C67.5,68.6 70,69.5 70,71.2 L70,76 Z" />
+
+    <!-- Foreground courtyard base -->
+    <path
+        android:fillColor="#FF110D2B"
+        android:pathData="M0,79 L96,79 L96,96 L0,96 Z" />
+    <!-- Soft golden reflection on courtyard -->
+    <path
+        android:fillColor="#44FFD479"
+        android:pathData="M42,80 L54,80 L58,96 L38,96 Z" />
+</vector>

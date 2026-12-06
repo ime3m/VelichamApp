@@ -961,4 +961,146 @@ object VelichamIcons {
             }
         }
     }
+
+    val Heart: ImageVector by lazy {
+        lucideIcon("VelichamHeart") {
+            strokePath {
+                moveTo(19f, 14f)
+                curveTo(20.49f, 12.54f, 22f, 10.79f, 22f, 8.5f)
+                arcTo(5.5f, 5.5f, 0f, false, false, 16.5f, 3f)
+                curveTo(14.74f, 3f, 13.5f, 3.5f, 12f, 5f)
+                curveTo(10.5f, 3.5f, 9.26f, 3f, 7.5f, 3f)
+                arcTo(5.5f, 5.5f, 0f, false, false, 2f, 8.5f)
+                curveTo(2f, 10.8f, 3.5f, 12.55f, 5f, 14f)
+                lineTo(12f, 21f)
+                close()
+            }
+        }
+    }
+
+    val HeartFilled: ImageVector by lazy {
+        lucideIcon("VelichamHeartFilled") {
+            strokePath(fillAlpha = 0.9f) {
+                moveTo(19f, 14f)
+                curveTo(20.49f, 12.54f, 22f, 10.79f, 22f, 8.5f)
+                arcTo(5.5f, 5.5f, 0f, false, false, 16.5f, 3f)
+                curveTo(14.74f, 3f, 13.5f, 3.5f, 12f, 5f)
+                curveTo(10.5f, 3.5f, 9.26f, 3f, 7.5f, 3f)
+                arcTo(5.5f, 5.5f, 0f, false, false, 2f, 8.5f)
+                curveTo(2f, 10.8f, 3.5f, 12.55f, 5f, 14f)
+                lineTo(12f, 21f)
+                close()
+            }
+        }
+    }
+
+    val Share: ImageVector by lazy {
+        lucideIcon("VelichamShare") {
+            strokePath {
+                moveTo(18f, 5f)
+                arcTo(3f, 3f, 0f, true, true, 12f, 5f)
+                arcTo(3f, 3f, 0f, true, true, 18f, 5f)
+                moveTo(9f, 12f)
+                arcTo(3f, 3f, 0f, true, true, 3f, 12f)
+                arcTo(3f, 3f, 0f, true, true, 9f, 12f)
+                moveTo(18f, 19f)
+                arcTo(3f, 3f, 0f, true, true, 12f, 19f)
+                arcTo(3f, 3f, 0f, true, true, 18f, 19f)
+                moveTo(8.59f, 13.51f)
+                lineTo(15.42f, 17.49f)
+                moveTo(15.41f, 6.51f)
+                lineTo(8.59f, 10.49f)
+            }
+        }
+    }
+
+    val LayoutGrid: ImageVector by lazy {
+        lucideIcon("VelichamLayoutGrid") {
+            strokePath {
+                moveTo(4f, 4f)
+                horizontalLineTo(10f)
+                verticalLineTo(10f)
+                horizontalLineTo(4f)
+                close()
+                moveTo(14f, 4f)
+                horizontalLineTo(20f)
+                verticalLineTo(10f)
+                horizontalLineTo(14f)
+                close()
+                moveTo(14f, 14f)
+                horizontalLineTo(20f)
+                verticalLineTo(20f)
+                horizontalLineTo(14f)
+                close()
+                moveTo(4f, 14f)
+                horizontalLineTo(10f)
+                verticalLineTo(20f)
+                horizontalLineTo(4f)
+                close()
+            }
+        }
+    }
+
+    val MoonStar: ImageVector by lazy {
+        lucideIcon("VelichamMoonStar") {
+            strokePath {
+                moveTo(20.5f, 14.5f)
+                arcTo(8.5f, 8.5f, 0f, true, true, 9.5f, 3.5f)
+                arcTo(6.5f, 6.5f, 0f, false, false, 20.5f, 14.5f)
+                close()
+                moveTo(18f, 4f)
+                verticalLineTo(8f)
+                moveTo(16f, 6f)
+                horizontalLineTo(20f)
+            }
+        }
+    }
+
+    val FileText: ImageVector by lazy {
+        lucideIcon("VelichamFileText") {
+            strokePath {
+                moveTo(14f, 2f)
+                horizontalLineTo(6f)
+                arcTo(2f, 2f, 0f, false, false, 4f, 4f)
+                verticalLineTo(20f)
+                arcTo(2f, 2f, 0f, false, false, 6f, 22f)
+                horizontalLineTo(18f)
+                arcTo(2f, 2f, 0f, false, false, 20f, 20f)
+                verticalLineTo(8f)
+                close()
+                moveTo(14f, 2f)
+                verticalLineTo(8f)
+                horizontalLineTo(20f)
+                moveTo(8f, 13f)
+                horizontalLineTo(16f)
+                moveTo(8f, 17f)
+                horizontalLineTo(14f)
+            }
+        }
+    }
+
+    val Image: ImageVector by lazy {
+        lucideIcon("VelichamImage") {
+            strokePath {
+                moveTo(5f, 3f)
+                horizontalLineTo(19f)
+                arcTo(2f, 2f, 0f, false, true, 21f, 5f)
+                verticalLineTo(19f)
+                arcTo(2f, 2f, 0f, false, true, 19f, 21f)
+                horizontalLineTo(5f)
+                arcTo(2f, 2f, 0f, false, true, 3f, 19f)
+                verticalLineTo(5f)
+                arcTo(2f, 2f, 0f, false, true, 5f, 3f)
+                close()
+                moveTo(10.5f, 9f)
+                arcTo(1.5f, 1.5f, 0f, true, true, 7.5f, 9f)
+                arcTo(1.5f, 1.5f, 0f, true, true, 10.5f, 9f)
+                close()
+                moveTo(21f, 15f)
+                lineTo(16f, 10f)
+                lineTo(5f, 21f)
+            }
+        }
+    }
 }
+

@@ -15,7 +15,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 
-private val LightColorScheme = lightColorScheme(
+val VelichamLightColorScheme = lightColorScheme(
     primary = DeepEmerald,
     onPrimary = CreamWhite,
     primaryContainer = SoftEmeraldTint,
@@ -40,7 +40,7 @@ private val LightColorScheme = lightColorScheme(
     onErrorContainer = InkDark
 )
 
-private val DarkColorScheme = darkColorScheme(
+val VelichamDarkColorScheme = darkColorScheme(
     primary = WarmGoldBright,
     onPrimary = DeepEmeraldDark,
     primaryContainer = EmeraldContainer,
@@ -78,7 +78,7 @@ fun VelichamTheme(
     forceDarkSystemBars: Boolean = false,
     content: @Composable () -> Unit
 ) {
-    val colorScheme = if (darkTheme) DarkColorScheme else LightColorScheme
+    val colorScheme = if (darkTheme) VelichamDarkColorScheme else VelichamLightColorScheme
     val view = LocalView.current
 
     if (!view.isInEditMode) {

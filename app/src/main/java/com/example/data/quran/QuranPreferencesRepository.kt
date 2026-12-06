@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.example.domain.model.MushafBookTheme
 import com.example.domain.model.QuranCatalog
 import com.example.domain.model.QuranDisplayMode
 import com.example.domain.model.QuranReaderSettings
@@ -20,10 +21,16 @@ private val Context.quranDataStore: DataStore<Preferences> by preferencesDataSto
     name = "velicham_quran_prefs"
 )
 
+data class LegacyQuranTranslationState(
+    val explicitDisplayMode: QuranDisplayMode? = null,
+    val activeTranslationIds: Set<String> = emptySet()
+)
+
 class QuranPreferencesRepository(private val context: Context) {
 
     private object Keys {
         val READING_LAYOUT = stringPreferencesKey("quran_reading_layout")
+        val MUSHAF_BOOK_THEME = stringPreferencesKey("quran_mushaf_book_theme")
         val DISPLAY_MODE = stringPreferencesKey("quran_display_mode")
         val ACTIVE_TRANSLATIONS = stringSetPreferencesKey("quran_active_translations")
         val ARABIC_FONT_SIZE = floatPreferencesKey("quran_arabic_font_size")
@@ -35,12 +42,32 @@ class QuranPreferencesRepository(private val context: Context) {
         val LAST_READ_SURAH_NAME = stringPreferencesKey("quran_last_read_surah_name")
     }
 
+    val legacyTranslationStateFlow: Flow<LegacyQuranTranslationState> = context.quranDataStore.data.map { prefs ->
+        val explicitMode = prefs[Keys.DISPLAY_MODE]?.let { raw ->
+            runCatching { QuranDisplayMode.valueOf(raw) }.getOrNull()
+        }
+        LegacyQuranTranslationState(
+            explicitDisplayMode = explicitMode,
+            activeTranslationIds = prefs[Keys.ACTIVE_TRANSLATIONS] ?: emptySet()
+        )
+    }
+
+    suspend fun clearAllForTesting() {
+        context.quranDataStore.edit { it.clear() }
+    }
+
     val settingsFlow: Flow<QuranReaderSettings> = context.quranDataStore.data.map { prefs ->
         val layout = runCatching {
             QuranReadingLayout.valueOf(
                 prefs[Keys.READING_LAYOUT] ?: QuranReadingLayout.MUSHAF.name
             )
         }.getOrDefault(QuranReadingLayout.MUSHAF)
+
+        val bookTheme = runCatching {
+            MushafBookTheme.valueOf(
+                prefs[Keys.MUSHAF_BOOK_THEME] ?: MushafBookTheme.LIGHT.name
+            )
+        }.getOrDefault(MushafBookTheme.LIGHT)
 
         val mode = runCatching {
             QuranDisplayMode.valueOf(
@@ -50,6 +77,7 @@ class QuranPreferencesRepository(private val context: Context) {
 
         QuranReaderSettings(
             readingLayout = layout,
+            mushafBookTheme = bookTheme,
             displayMode = mode,
             activeTranslationIds = prefs[Keys.ACTIVE_TRANSLATIONS] ?: emptySet(),
             arabicFontSizeSp = (prefs[Keys.ARABIC_FONT_SIZE] ?: 28f).coerceIn(20f, 44f),
@@ -65,6 +93,12 @@ class QuranPreferencesRepository(private val context: Context) {
     suspend fun setReadingLayout(layout: QuranReadingLayout) {
         context.quranDataStore.edit { prefs ->
             prefs[Keys.READING_LAYOUT] = layout.name
+        }
+    }
+
+    suspend fun setMushafBookTheme(theme: MushafBookTheme) {
+        context.quranDataStore.edit { prefs ->
+            prefs[Keys.MUSHAF_BOOK_THEME] = theme.name
         }
     }
 

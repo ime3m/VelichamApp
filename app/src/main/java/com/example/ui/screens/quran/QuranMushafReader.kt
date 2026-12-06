@@ -6,6 +6,8 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.LocalOverscrollConfiguration
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -39,8 +41,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -68,11 +72,11 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.domain.model.AppLanguage
 import com.example.domain.model.AyahDisplayItem
 import com.example.domain.model.MushafPageData
 import com.example.domain.model.MushafSurahSection
 import com.example.domain.model.QuranCatalog
-import com.example.domain.model.QuranDisplayMode
 import com.example.domain.model.QuranTextUtils
 import com.example.ui.components.LocalBottomNavOverlayHeight
 import com.example.ui.components.VelichamIcons
@@ -87,6 +91,7 @@ import com.example.ui.theme.WarmGoldMuted
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun QuranMushafReader(
     uiState: QuranUiState,
@@ -95,7 +100,7 @@ fun QuranMushafReader(
     onPlayAyah: (AyahDisplayItem) -> Unit,
     onToggleBookmark: (AyahDisplayItem, String) -> Unit,
     onOpenPageNavigator: () -> Unit,
-    onOpenTranslationSelector: () -> Unit,
+    onOpenTranslationSelector: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val targetIndex = (uiState.activeMushafPage - 1).coerceIn(0, QuranCatalog.TOTAL_MUSHAF_PAGES - 1)
@@ -104,10 +109,12 @@ fun QuranMushafReader(
         pageCount = { QuranCatalog.TOTAL_MUSHAF_PAGES }
     )
     val scope = rememberCoroutineScope()
+    val latestOnPageSettled by rememberUpdatedState(onPageSettled)
 
-    LaunchedEffect(uiState.activeMushafPage) {
+    // Only apply programmatic page jumps when requested explicitly (never fight user swipes)
+    LaunchedEffect(uiState.mushafJumpRequestId) {
         val desiredIdx = (uiState.activeMushafPage - 1).coerceIn(0, QuranCatalog.TOTAL_MUSHAF_PAGES - 1)
-        if (pagerState.currentPage != desiredIdx) {
+        if (uiState.mushafJumpRequestId > 0L && pagerState.currentPage != desiredIdx) {
             pagerState.scrollToPage(desiredIdx)
         }
     }
@@ -116,7 +123,7 @@ fun QuranMushafReader(
         snapshotFlow { pagerState.settledPage }
             .distinctUntilChanged()
             .collect { settled ->
-                onPageSettled(settled + 1)
+                latestOnPageSettled(settled + 1)
             }
     }
 
@@ -141,45 +148,44 @@ fun QuranMushafReader(
             .fillMaxSize()
             .testTag("mushaf_reader_container")
     ) {
-        // Authentic RTL Pager (Page 1 at right; swipe left-to-right to advance to Page 2..604)
+        // Horizontal Mushaf Page Pager: swipe left -> next page (Al-Fatiha -> Al-Baqarah..604),
+        // swipe right -> previous page, while keeping Arabic text strictly RTL inside every page.
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f)
         ) {
-            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+            CompositionLocalProvider(LocalOverscrollConfiguration provides null) {
                 HorizontalPager(
                     state = pagerState,
                     beyondViewportPageCount = 1,
-                    key = { pageIdx -> pageIdx + 1 },
+                    key = { pageIdx -> "mushaf_page_${pageIdx + 1}" },
                     modifier = Modifier
                         .fillMaxSize()
                         .testTag("mushaf_pager")
                 ) { pageIdx ->
                     val pageNumber = pageIdx + 1
                     val pageData = uiState.mushafPages[pageNumber]
-                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                        MushafPageViewport(
-                            pageNumber = pageNumber,
-                            pageData = pageData,
-                            arabicFontSizeSp = uiState.settings.arabicFontSizeSp,
-                            translationFontSizeSp = uiState.settings.translationFontSizeSp,
-                            showTranslationsPanel = uiState.settings.displayMode != QuranDisplayMode.ARABIC_ONLY,
-                            playingGlobalAyah = uiState.playbackState.activeGlobalAyah,
-                            isAudioPlaying = uiState.playbackState.isPlaying,
-                            isAudioBuffering = uiState.playbackState.isBuffering,
-                            highlightedGlobalAyah = uiState.highlightedAyahGlobal,
-                            onSelectAyah = onSelectAyah,
-                            onPlayAyah = onPlayAyah,
-                            onToggleBookmark = { ayah ->
-                                val sName = pageData?.surahSections
-                                    ?.firstOrNull { it.surahNumber == ayah.surahNumber }
-                                    ?.surahEnglishName
-                                    ?: "Surah ${ayah.surahNumber}"
-                                onToggleBookmark(ayah, sName)
-                            }
-                        )
-                    }
+                    MushafPageViewport(
+                        pageNumber = pageNumber,
+                        pageData = pageData,
+                        arabicFontSizeSp = uiState.settings.arabicFontSizeSp,
+                        translationFontSizeSp = uiState.settings.translationFontSizeSp,
+                        showTranslationsPanel = uiState.showMeanings,
+                        playingGlobalAyah = uiState.playbackState.activeGlobalAyah,
+                        isAudioPlaying = uiState.playbackState.isPlaying,
+                        isAudioBuffering = uiState.playbackState.isBuffering,
+                        highlightedGlobalAyah = uiState.highlightedAyahGlobal,
+                        onSelectAyah = onSelectAyah,
+                        onPlayAyah = onPlayAyah,
+                        onToggleBookmark = { ayah ->
+                            val sName = pageData?.surahSections
+                                ?.firstOrNull { it.surahNumber == ayah.surahNumber }
+                                ?.surahEnglishName
+                                ?: "Surah ${ayah.surahNumber}"
+                            onToggleBookmark(ayah, sName)
+                        }
+                    )
                 }
             }
 
@@ -204,10 +210,8 @@ fun QuranMushafReader(
                         isPlayingThisAyah = isPlayingThis,
                         isAudioPlaying = isPlayingThis && uiState.playbackState.isPlaying,
                         isAudioBuffering = isPlayingThis && uiState.playbackState.isBuffering,
-                        hasTranslationsDownloaded = uiState.downloadedPackages.isNotEmpty(),
                         onPlayPause = { onPlayAyah(ayah) },
                         onToggleBookmark = { onToggleBookmark(ayah, surahName) },
-                        onOpenTranslation = onOpenTranslationSelector,
                         onDismiss = { onSelectAyah(null) }
                     )
                 }
@@ -705,10 +709,8 @@ private fun MushafAyahQuickBar(
     isPlayingThisAyah: Boolean,
     isAudioPlaying: Boolean,
     isAudioBuffering: Boolean,
-    hasTranslationsDownloaded: Boolean,
     onPlayPause: () -> Unit,
     onToggleBookmark: () -> Unit,
-    onOpenTranslation: () -> Unit,
     onDismiss: () -> Unit
 ) {
     val barShape = RoundedCornerShape(20.dp)
@@ -796,22 +798,6 @@ private fun MushafAyahQuickBar(
                             },
                             contentDescription = "Bookmark Ayah",
                             tint = if (ayah.isBookmarked) WarmGold else MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
-
-                    IconButton(
-                        onClick = onOpenTranslation,
-                        modifier = Modifier.size(40.dp)
-                    ) {
-                        Icon(
-                            imageVector = VelichamIcons.Languages,
-                            contentDescription = if (hasTranslationsDownloaded) {
-                                "Select Translation"
-                            } else {
-                                "Download Translations"
-                            },
-                            tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(18.dp)
                         )
                     }

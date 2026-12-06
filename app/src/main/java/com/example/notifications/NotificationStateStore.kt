@@ -5,11 +5,16 @@ import android.content.SharedPreferences
 import android.os.Build
 import android.os.UserManager
 import com.example.domain.model.AdhanSound
+import com.example.domain.model.AdhkarReminderPreferences
 import com.example.domain.model.AsrSchool
 import com.example.domain.model.CalculationMethod
+import com.example.domain.model.JumuahReminderPreferences
 import com.example.domain.model.LocationSource
 import com.example.domain.model.PrayerAlertMode
 import com.example.domain.model.PrayerName
+import com.example.domain.model.PrayerTimeTarget
+import com.example.domain.model.PrepReminderStyle
+import com.example.domain.model.RamadanReminderPreferences
 import com.example.domain.model.UserLocation
 import com.example.domain.model.UserPreferences
 import org.json.JSONArray
@@ -24,7 +29,10 @@ data class ScheduledAlertSummary(
     val leadMinutes: Int,
     val alertMode: PrayerAlertMode,
     val formattedPrayerTime: String,
-    val isWuduPrep: Boolean = false
+    val isWuduPrep: Boolean = false,
+    val isPrepConflictAdjusted: Boolean = false,
+    val isJumuahReminder: Boolean = false,
+    val customTitle: String = ""
 )
 
 data class OfflineScheduleSnapshot(
@@ -141,6 +149,9 @@ object NotificationStateStore {
                     put("alertMode", alert.alertMode.name)
                     put("formattedPrayerTime", alert.formattedPrayerTime)
                     put("isWuduPrep", alert.isWuduPrep)
+                    put("isPrepConflictAdjusted", alert.isPrepConflictAdjusted)
+                    put("isJumuahReminder", alert.isJumuahReminder)
+                    put("customTitle", alert.customTitle)
                 }
             )
         }
@@ -181,7 +192,10 @@ object NotificationStateStore {
                                 leadMinutes = obj.getInt("leadMinutes"),
                                 alertMode = mode,
                                 formattedPrayerTime = obj.getString("formattedPrayerTime"),
-                                isWuduPrep = obj.optBoolean("isWuduPrep", false)
+                                isWuduPrep = obj.optBoolean("isWuduPrep", false),
+                                isPrepConflictAdjusted = obj.optBoolean("isPrepConflictAdjusted", false),
+                                isJumuahReminder = obj.optBoolean("isJumuahReminder", false),
+                                customTitle = obj.optString("customTitle", "")
                             )
                         )
                     }
@@ -235,6 +249,18 @@ object NotificationStateStore {
     }
 
     @Synchronized
+    fun getDeliveredEventKeys(context: Context): Set<String> {
+        val raw = prefs(context).getString(KEY_DELIVERED_JSON, null) ?: return emptySet()
+        return runCatching {
+            val obj = JSONObject(raw)
+            buildSet {
+                val keys = obj.keys()
+                while (keys.hasNext()) add(keys.next())
+            }
+        }.getOrDefault(emptySet())
+    }
+
+    @Synchronized
     fun wasEventDelivered(context: Context, eventKey: String): Boolean {
         val raw = prefs(context).getString(KEY_DELIVERED_JSON, null) ?: return false
         return runCatching { JSONObject(raw).has(eventKey) }.getOrDefault(false)
@@ -268,6 +294,13 @@ object NotificationStateStore {
         root.put("notificationsEnabled", p.notificationsEnabled)
         root.put("notificationMinutesBefore", p.notificationMinutesBefore)
         root.put("selectedAdhanSound", p.selectedAdhanSound.id)
+        val perPrayerSoundsObj = JSONObject()
+        PrayerName.entries.forEach { prayer ->
+            p.prayerAdhanSounds[prayer]?.let { sound ->
+                perPrayerSoundsObj.put(prayer.name, sound.id)
+            }
+        }
+        root.put("prayerAdhanSounds", perPrayerSoundsObj)
         root.put("respectDndAndSilentMode", p.respectDndAndSilentMode)
         val modes = JSONObject()
         PrayerName.entries.forEach { prayer ->
@@ -275,6 +308,7 @@ object NotificationStateStore {
         }
         root.put("prayerAlertModes", modes)
         root.put("prepReminderEnabled", p.prepReminderEnabled)
+        root.put("prepReminderStyle", p.prepReminderStyle.name)
         val prepPrayers = JSONArray()
         p.prepEnabledPrayers.forEach { prepPrayers.put(it.name) }
         root.put("prepEnabledPrayers", prepPrayers)
@@ -283,6 +317,41 @@ object NotificationStateStore {
             prepMins.put(prayer.name, p.prepMinutesFor(prayer))
         }
         root.put("prepMinutesPerPrayer", prepMins)
+        val offsetsObj = JSONObject()
+        PrayerTimeTarget.entries.forEach { target ->
+            offsetsObj.put(target.name, p.offsetMinutesFor(target))
+        }
+        root.put("manualMinuteOffsets", offsetsObj)
+        root.put("hijriOffsetDays", p.hijriOffsetDays)
+        root.put(
+            "adhkarReminder",
+            JSONObject().apply {
+                put("morningEnabled", p.adhkarReminder.morningEnabled)
+                put("morningHour", p.adhkarReminder.morningHour)
+                put("morningMinute", p.adhkarReminder.morningMinute)
+                put("eveningEnabled", p.adhkarReminder.eveningEnabled)
+                put("eveningHour", p.adhkarReminder.eveningHour)
+                put("eveningMinute", p.adhkarReminder.eveningMinute)
+            }
+        )
+        root.put(
+            "ramadanReminder",
+            JSONObject().apply {
+                put("suhoorEnabled", p.ramadanReminder.suhoorEnabled)
+                put("suhoorMinutesBefore", p.ramadanReminder.suhoorMinutesBefore)
+                put("iftarEnabled", p.ramadanReminder.iftarEnabled)
+                put("laylatAlQadrEnabled", p.ramadanReminder.laylatAlQadrEnabled)
+            }
+        )
+        root.put(
+            "jumuahReminder",
+            JSONObject().apply {
+                put("enabled", p.jumuahReminder.enabled)
+                put("khutbahHour", p.jumuahReminder.khutbahHour)
+                put("khutbahMinute", p.jumuahReminder.khutbahMinute)
+                put("minutesBefore", p.jumuahReminder.minutesBefore)
+            }
+        )
         return root
     }
 
@@ -327,20 +396,82 @@ object NotificationStateStore {
         val prepMinutesMap = PrayerName.entries.associateWith { prayer ->
             (prepMinsObj?.optInt(prayer.name, 15) ?: 15).coerceIn(1, 90)
         }
+        val offsetsObj = root.optJSONObject("manualMinuteOffsets")
+        val manualOffsets = PrayerTimeTarget.entries.associateWith { target ->
+            (offsetsObj?.optInt(target.name, 0) ?: 0).coerceIn(-30, 30)
+        }
+        val prepStyle = runCatching {
+            PrepReminderStyle.valueOf(root.optString("prepReminderStyle", PrepReminderStyle.WUDU.name))
+        }.getOrDefault(PrepReminderStyle.WUDU)
+        val adhkarObj = root.optJSONObject("adhkarReminder")
+        val adhkar = if (adhkarObj != null) {
+            AdhkarReminderPreferences(
+                morningEnabled = adhkarObj.optBoolean("morningEnabled", false),
+                morningHour = adhkarObj.optInt("morningHour", 6).coerceIn(0, 23),
+                morningMinute = adhkarObj.optInt("morningMinute", 0).coerceIn(0, 59),
+                eveningEnabled = adhkarObj.optBoolean("eveningEnabled", false),
+                eveningHour = adhkarObj.optInt("eveningHour", 17).coerceIn(0, 23),
+                eveningMinute = adhkarObj.optInt("eveningMinute", 30).coerceIn(0, 59)
+            )
+        } else {
+            AdhkarReminderPreferences()
+        }
+        val ramadanObj = root.optJSONObject("ramadanReminder")
+        val ramadan = if (ramadanObj != null) {
+            RamadanReminderPreferences(
+                suhoorEnabled = ramadanObj.optBoolean("suhoorEnabled", false),
+                suhoorMinutesBefore = ramadanObj.optInt("suhoorMinutesBefore", 30).coerceIn(5, 90),
+                iftarEnabled = ramadanObj.optBoolean("iftarEnabled", false),
+                laylatAlQadrEnabled = ramadanObj.optBoolean("laylatAlQadrEnabled", false)
+            )
+        } else {
+            RamadanReminderPreferences()
+        }
+        val jumuahObj = root.optJSONObject("jumuahReminder")
+        val jumuah = if (jumuahObj != null) {
+            JumuahReminderPreferences(
+                enabled = jumuahObj.optBoolean("enabled", false),
+                khutbahHour = jumuahObj.optInt("khutbahHour", 12).coerceIn(0, 23),
+                khutbahMinute = jumuahObj.optInt("khutbahMinute", 30).coerceIn(0, 59),
+                minutesBefore = jumuahObj.optInt("minutesBefore", 30).coerceIn(5, 180)
+            )
+        } else {
+            JumuahReminderPreferences()
+        }
+        val perPrayerSoundsObj = root.optJSONObject("prayerAdhanSounds")
+        val perPrayerSounds = buildMap {
+            if (perPrayerSoundsObj != null) {
+                PrayerName.entries.forEach { prayer ->
+                    if (perPrayerSoundsObj.has(prayer.name)) {
+                        val soundId = perPrayerSoundsObj.optString(prayer.name, "")
+                        if (soundId.isNotBlank()) {
+                            put(prayer, AdhanSound.fromId(soundId))
+                        }
+                    }
+                }
+            }
+        }
         return UserPreferences(
             location = location,
             calculationMethod = method,
             autoSelectMethodByCountry = root.optBoolean("autoSelectMethodByCountry", true),
             asrSchool = asrSchool,
             use24HourFormat = root.optBoolean("use24HourFormat", false),
+            manualMinuteOffsets = manualOffsets,
             notificationsEnabled = root.optBoolean("notificationsEnabled", false),
             notificationMinutesBefore = root.optInt("notificationMinutesBefore", 0),
             prayerAlertModes = modes,
             selectedAdhanSound = AdhanSound.fromId(root.optString("selectedAdhanSound")),
+            prayerAdhanSounds = perPrayerSounds,
             respectDndAndSilentMode = root.optBoolean("respectDndAndSilentMode", true),
             prepReminderEnabled = root.optBoolean("prepReminderEnabled", false),
+            prepReminderStyle = prepStyle,
             prepEnabledPrayers = prepEnabledPrayers,
-            prepMinutesPerPrayer = prepMinutesMap
+            prepMinutesPerPrayer = prepMinutesMap,
+            jumuahReminder = jumuah,
+            adhkarReminder = adhkar,
+            ramadanReminder = ramadan,
+            hijriOffsetDays = root.optInt("hijriOffsetDays", 0).coerceIn(-2, 2)
         )
     }
 }

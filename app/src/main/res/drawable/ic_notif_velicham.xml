@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!--
+        Android monochrome notification small icon for VELICHAM.
+        Pure white (#FFFFFFFF) paths over a 100% transparent canvas, matching the
+        VELICHAM crescent-and-Rub-el-Hizb emblem so Android tints it cleanly
+        in status bars, lockscreens, and notification shades (API 24-36).
+    -->
+    <!-- Tilted crescent moon cradling the 8-point star (matches VELICHAM launcher emblem) -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M15.85,3.25C14.70,2.77 13.43,2.50 12.10,2.50C6.80,2.50 2.50,6.80 2.50,12.10C2.50,17.40 6.80,21.70 12.10,21.70C17.05,21.70 21.12,17.96 21.64,13.15C21.69,12.66 21.69,12.16 21.64,11.67C20.92,15.56 17.52,18.50 13.42,18.50C8.80,18.50 5.05,14.75 5.05,10.13C5.05,6.44 7.44,3.30 10.76,2.19C12.50,2.08 14.27,2.45 15.85,3.25Z" />
+    <!-- Centered 8-point Rub el Hizb star nestled inside the crescent -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M14.20,6.35L15.46,8.20L17.68,7.92L17.40,10.14L19.25,11.40L17.40,12.66L17.68,14.88L15.46,14.60L14.20,16.45L12.94,14.60L10.72,14.88L11.00,12.66L9.15,11.40L11.00,10.14L10.72,7.92L12.94,8.20Z" />
+</vector>

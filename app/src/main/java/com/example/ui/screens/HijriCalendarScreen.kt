@@ -60,6 +60,7 @@ import com.example.domain.hijri.HijriCalendarEngine
 import com.example.domain.hijri.HijriDayCell
 import com.example.domain.hijri.UpcomingHijriEvent
 import com.example.ui.VelichamUiState
+import com.example.ui.components.AnimatedActiveAdhanStatusPill
 import com.example.ui.components.LocalBottomNavOverlayHeight
 import com.example.ui.components.VelichamIcons
 import com.example.ui.computeHijriDate
@@ -80,6 +81,7 @@ private val WEEKDAY_LABELS = listOf("Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "S
 fun HijriCalendarScreen(
     uiState: VelichamUiState,
     onSetHijriOffset: (Int) -> Unit = {},
+    onReopenActiveAdhan: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val localToday = uiState.localDateTimeInLocation.toLocalDate()
@@ -212,6 +214,13 @@ fun HijriCalendarScreen(
                     }
                 }
             }
+
+            AnimatedActiveAdhanStatusPill(
+                activePlayback = uiState.activeAdhanPlayback,
+                onClick = onReopenActiveAdhan,
+                pillTestTag = "calendar_active_adhan_pill",
+                textTestTag = "calendar_active_adhan_pill_text"
+            )
 
             // Hero Card: Today's Hijri Date & Gregorian Date
             Box(

@@ -1,0 +1,252 @@
+<resources>
+    <string name="app_name">ভেলিচাম</string>
+    <string name="app_subtitle">ইসলামিক নামাজের সঙ্গী</string>
+
+    <!-- Navigation -->
+    <string name="nav_prayers">নামাজ</string>
+    <string name="nav_qibla">কিবলা</string>
+    <string name="nav_calendar">হিজরি</string>
+    <string name="nav_quran">কুরআন</string>
+    <string name="nav_settings">সেটিংস</string>
+
+    <!-- Content descriptions -->
+    <string name="cd_app_logo">ভেলিচাম অর্ধচন্দ্র ও তারা প্রতীক</string>
+    <string name="cd_hero_background">প্রশান্ত ইসলামিক গোধূলি খিলান</string>
+    <string name="cd_select_location">শহর নির্বাচন করুন বা GPS অবস্থান খুঁজুন</string>
+    <string name="cd_refresh_gps">GPS অবস্থান রিফ্রেশ করুন</string>
+    <string name="cd_previous_day">আগের দিন</string>
+    <string name="cd_next_day">পরের দিন</string>
+    <string name="cd_open_settings">সেটিংস খুলুন</string>
+
+    <!-- First-launch Language Picker & Settings Language -->
+    <string name="lang_picker_title">আপনার ভাষা নির্বাচন করুন</string>
+    <string name="lang_picker_subtitle">অ্যাপ ইন্টারফেস ও ধর্মীয় অনুবাদের ভাষা আলাদাভাবে নির্বাচন করুন। মূল আরবি কুরআন, হাদিস ও দোয়া সর্বদা সংরক্ষিত থাকে।</string>
+    <string name="lang_app_language_title">অ্যাপের ভাষা</string>
+    <string name="lang_app_language_desc">মেনু, নেভিগেশন, বাটন, সেটিংস ও নোটিফিকেশন লেবেল</string>
+    <string name="lang_translation_language_title">অনুবাদের ভাষা</string>
+    <string name="lang_translation_language_desc">কুরআন, হাদিস, দোয়া, আজকার ও দৈনিক অনুধাবনের অর্থ</string>
+    <string name="lang_badge_recommended">প্রস্তাবিত</string>
+    <string name="lang_english_recommended">English (প্রস্তাবিত)</string>
+    <string name="lang_change_app_language">অ্যাপের ভাষা পরিবর্তন করুন</string>
+    <string name="lang_section_south_indian">দক্ষিণ ভারতীয় ভাষা</string>
+    <string name="lang_section_other">অন্যান্য সমর্থিত ভাষা</string>
+    <string name="lang_badge_device">ডিভাইসের ভাষা</string>
+    <string name="lang_action_continue">চালিয়ে যান</string>
+    <string name="lang_action_confirm_lang">%1$s ভাষায় চালিয়ে যান</string>
+    <string name="settings_language_title">ভাষা</string>
+    <string name="settings_language_subtitle">মেনু, নেভিগেশন, বাটন, সেটিংস ও নোটিফিকেশন লেবেল</string>
+    <string name="settings_language_dialog_title">অ্যাপের ভাষা নির্বাচন করুন</string>
+    <string name="settings_translation_language_dialog_title">অনুবাদের ভাষা নির্বাচন করুন</string>
+    <string name="settings_language_arabic_note">মূল আরবি ধর্মীয় পাঠ্য, তেলাওয়াত এবং আজান অডিও সর্বদা সংরক্ষিত থাকে।</string>
+    <string name="settings_show_meanings_title">অর্থ দেখান</string>
+    <string name="settings_show_meanings_subtitle">আরবি পাঠ্যের নিচে যাচাইকৃত অনুবাদ দেখান</string>
+    <string name="lang_upgrade_confirm_title">আপনার অনুবাদের ভাষা নির্বাচন করুন</string>
+    <string name="lang_upgrade_confirm_subtitle">আগে আপনার একাধিক অনুবাদ চালু ছিল। VELICHAM জুড়ে ধর্মীয় অর্থ পড়ার জন্য একটি পছন্দের ভাষা নির্বাচন করুন। সেটিংস থেকে যেকোনো সময় পরিবর্তন করতে পারবেন।</string>
+    <string name="lang_upgrade_other_languages">অন্য ভাষা নির্বাচন করুন</string>
+
+    <!-- Onboarding, Location & Permissions -->
+    <string name="location_empty_title">আপনার অবস্থান নির্বাচন করুন</string>
+    <string name="location_empty_body">আপনার স্থানীয় সময় অঞ্চলের সঠিক নামাজের সময় গণনা করতে GPS অবস্থান অনুমতি দিন অথবা আপনার শহর ও দেশ খুঁজুন।</string>
+    <string name="action_detect_gps">আমার অবস্থান শনাক্ত করুন</string>
+    <string name="action_search_city">শহর ও দেশ খুঁজুন</string>
+    <string name="action_retry">আবার চেষ্টা করুন</string>
+    <string name="action_open_app_settings">অ্যাপ সেটিংস</string>
+    <string name="permission_denied_title">অবস্থান অনুমতি প্রত্যাখ্যান করা হয়েছে</string>
+    <string name="permission_denied_body">আপনি যেকোনো সময় অবস্থান অনুমতি দিতে পারেন অথবা নিচে ম্যানুয়ালি শহর নির্বাচন করতে পারেন।</string>
+    <string name="permission_notif_banner_daily">লক স্ক্রিনে দৈনিক অনুধাবন দেখতে নোটিফিকেশন অনুমতি দিন।</string>
+    <string name="permission_allow">অনুমতি দিন</string>
+
+    <!-- Common Actions & Home -->
+    <string name="action_back">পিছনে</string>
+    <string name="action_cancel">বাতিল</string>
+    <string name="action_save">সংরক্ষণ</string>
+    <string name="action_close">বন্ধ করুন</string>
+    <string name="home_loading_preferences">পছন্দসমূহ লোড হচ্ছে…</string>
+    <string name="home_detecting_location">আপনার অবস্থান ও সময় অঞ্চল শনাক্ত করা হচ্ছে…</string>
+    <string name="home_next_prayer">পরবর্তী নামাজ</string>
+    <string name="home_todays_prayers">আজকের নামাজ</string>
+    <string name="home_daily_reflection">দৈনিক অনুধাবন</string>
+    <string name="home_view_all">সব দেখুন</string>
+    <string name="home_islamic_tools">ইসলামিক ইবাদত সরঞ্জাম</string>
+    <string name="home_qaza_tracker">কাজা নামাজ ট্র্যাকার</string>
+    <string name="home_today">আজ</string>
+    <string name="tool_adhkar">আজকার</string>
+    <string name="tool_tasbih">তাসবিহ</string>
+    <string name="tool_duas">দোয়া</string>
+    <string name="tool_ramadan">রমজান</string>
+
+    <!-- Prayer Names -->
+    <string name="prayer_fajr">ফজর</string>
+    <string name="prayer_sunrise">সূর্যোদয়</string>
+    <string name="prayer_dhuhr">যোহর</string>
+    <string name="prayer_asr">আসর</string>
+    <string name="prayer_maghrib">মাগরিব</string>
+    <string name="prayer_isha">ইশা</string>
+
+    <!-- Settings -->
+    <string name="settings_title">সেটিংস</string>
+    <string name="settings_location_title">অবস্থান ও সময় অঞ্চল</string>
+    <string name="settings_no_location">এখনও কোনো অবস্থান নির্ধারিত হয়নি</string>
+    <string name="settings_use_gps">GPS ব্যবহার করুন</string>
+    <string name="settings_search_city">শহর খুঁজুন</string>
+    <string name="settings_prayer_calc_title">নামাজের সময় গণনা</string>
+    <string name="settings_auto_method">দেশ অনুযায়ী স্বয়ংক্রিয় নির্বাচন</string>
+    <string name="settings_auto_method_desc">স্বয়ংক্রিয়ভাবে আঞ্চলিক পদ্ধতি মিলিয়ে নেয়</string>
+    <string name="settings_calc_method">গণনা পদ্ধতি</string>
+    <string name="settings_asr_school">আসরের ফিকহি মাযহাব</string>
+    <string name="settings_time_format_title">সময় ফরম্যাট</string>
+    <string name="settings_use_24_hour">২৪-ঘণ্টার ঘড়ি</string>
+
+    <!-- Daily Reflections & Translation Controls -->
+    <string name="daily_reflections_title">দৈনিক অনুধাবন</string>
+    <string name="daily_reflections_subtitle">অফলাইনে %1$dটি বিশুদ্ধ আয়াত, হাদিস ও দোয়া</string>
+    <string name="daily_reflections_verified">যাচাইকৃত</string>
+    <string name="filter_all">সব</string>
+    <string name="filter_quran">কুরআন</string>
+    <string name="filter_hadith">হাদিস</string>
+    <string name="filter_duas">দোয়া</string>
+    <string name="filter_saved">সংরক্ষিত</string>
+    <string name="category_quran_verse">কুরআনের আয়াত</string>
+    <string name="category_hadith">বিশুদ্ধ হাদিস</string>
+    <string name="category_daily_dua">দৈনিক দোয়া</string>
+    <string name="daily_notif_title">দৈনিক নোটিফিকেশন</string>
+    <string name="daily_notif_scheduled">প্রতিদিন %1$s-এ নির্ধারিত</string>
+    <string name="daily_notif_disabled">নিষ্ক্রিয়</string>
+    <string name="daily_preferred_time">পছন্দের সময়</string>
+    <string name="daily_preferred_time_desc">দৈনিক রিমাইন্ডার সময় পরিবর্তন করতে ট্যাপ করুন</string>
+    <string name="daily_optional_translations">অনুবাদসমূহ</string>
+    <string name="daily_show_meaning_for">%1$s অর্থ দেখান</string>
+    <string name="daily_arabic_only_hint">শুধু আরবি পঠন চালু আছে। অনুবাদ দেখতে সেটিংসে \'অর্থ দেখান\' চালু করুন।</string>
+    <string name="daily_offline_library">অফলাইন লাইব্রেরি</string>
+    <string name="daily_empty_filter">এই ফিল্টারে এখনও কোনো অনুধাবন নেই।</string>
+    <string name="daily_preview_button">প্রিভিউ</string>
+    <string name="daily_download_more">আরও ডাউনলোড করুন</string>
+    <string name="daily_read_ayah">আয়াত পড়ুন</string>
+    <string name="daily_todays_pick">আজকের নির্বাচন</string>
+    <string name="daily_meaning_header">%1$s অর্থ</string>
+
+    <!-- Translation Availability & Worship Screens -->
+    <string name="translation_unavailable_for_lang">এই আইটেমের জন্য যাচাইকৃত %1$s অনুবাদ এখনও উপলব্ধ নয়।</string>
+    <string name="translation_choose_available">একটি উপলব্ধ অনুবাদ নির্বাচন করুন:</string>
+    <string name="translation_show_language">%1$s দেখান</string>
+    <string name="translation_hide_language">%1$s লুকান</string>
+    <string name="translation_quran_unavailable">যাচাইকৃত %1$s কুরআন অনুবাদ এখনও উপলব্ধ নয়।</string>
+    <string name="translation_quran_download_prompt">অফলাইনে পড়ার জন্য যাচাইকৃত %1$s কুরআন অনুবাদ ডাউনলোডের জন্য উপলব্ধ।</string>
+    <string name="translation_quran_download_action">%1$s ডাউনলোড করুন</string>
+    <string name="translation_quran_downloading">%1$s ডাউনলোড হচ্ছে…</string>
+    <string name="action_open_language_library">ভাষা লাইব্রেরি</string>
+    <string name="meaning_toggle">অর্থ</string>
+    <string name="translit_toggle">উচ্চারণ</string>
+    <string name="dua_library_title">দোয়া লাইব্রেরি</string>
+    <string name="dua_library_subtitle">%1$dটি যাচাইকৃত অফলাইন দোয়া</string>
+    <string name="dua_search_hint">দোয়া, বিভাগ বা সূত্র খুঁজুন…</string>
+    <string name="adhkar_title">আজকার</string>
+    <string name="adhkar_subtitle">বিশুদ্ধ সকাল ও সন্ধ্যার জিকির</string>
+    <string name="adhkar_morning">সকাল</string>
+    <string name="adhkar_evening">সন্ধ্যা</string>
+    <string name="adhkar_alerts">রিমাইন্ডার</string>
+    <string name="quran_language_library_title">ভাষা লাইব্রেরি</string>
+    <string name="quran_language_library_subtitle">অফলাইনে পড়ার জন্য যাচাইকৃত কুরআন অনুবাদ ডাউনলোড করুন</string>
+
+    <!-- Notification Channels & Labels -->
+    <string name="notification_channel_name">নামাজের সময় সতর্কতা</string>
+    <string name="notification_channel_desc">দৈনিক ইসলামিক নামাজের সময়ের রিমাইন্ডার</string>
+    <string name="notification_channel_full_adhan_name">পূর্ণ আজান সতর্কতা</string>
+    <string name="notification_channel_full_adhan_desc">নামাজের সময় পূর্ণ অফলাইন আজান অডিও বাজানো নোটিফিকেশন</string>
+    <string name="notification_channel_short_adhan_name">সংক্ষিপ্ত আজান ধ্বনি</string>
+    <string name="notification_channel_short_adhan_desc">সংক্ষিপ্ত তাকবির ধ্বনিসহ নামাজের সতর্কতা</string>
+    <string name="notification_channel_pre_prayer_name">নামাজ-পূর্ব রিমাইন্ডার</string>
+    <string name="notification_channel_pre_prayer_desc">নামাজের ৫, ১০, ১৫ বা ৩০ মিনিট আগে আগাম রিমাইন্ডার</string>
+    <string name="notification_channel_silent_name">নীরব নামাজ সতর্কতা</string>
+    <string name="notification_channel_silent_desc">শব্দ বা কম্পন ছাড়া শান্ত দৃশ্যমান রিমাইন্ডার</string>
+    <string name="notification_channel_adhan_playback_name">আজান অডিও প্লেব্যাক</string>
+    <string name="notification_channel_adhan_playback_desc">থামানোর নিয়ন্ত্রণসহ সক্রিয় আজান অডিও প্লেয়ার</string>
+    <string name="action_stop_adhan">আজান থামান</string>
+    <string name="adhan_action_keep_listening">শুনতে থাকুন</string>
+    <string name="adhan_popup_playing_label">আজান চলছে</string>
+    <string name="adhan_notif_body_playing">আজান · %1$s</string>
+    <string name="action_stop_test_adhan">টেস্ট অডিও থামান</string>
+    <string name="action_dismiss_test">টেস্ট বন্ধ করুন</string>
+    <string name="notification_channel_daily_reminder_name">দৈনিক ইসলামিক রিমাইন্ডার</string>
+    <string name="notification_channel_daily_reminder_desc">দৈনিক বিশুদ্ধ কুরআন আয়াত, হাদিস ও দোয়া</string>
+    <string name="notification_channel_prep_wudu_name">ওজু ও নামাজ প্রস্তুতি</string>
+    <string name="notification_channel_prep_wudu_desc">নামাজের আগে ওজু বা প্রস্তুতির জন্য পৃথক রিমাইন্ডার</string>
+    <string name="notification_channel_adhkar_name">সকাল ও সন্ধ্যার আজকার</string>
+    <string name="notification_channel_adhkar_desc">সকাল ও সন্ধ্যার আজকারের দৈনিক রিমাইন্ডার</string>
+    <string name="notification_channel_ramadan_name">রমজান সেহরি ও ইফতার</string>
+    <string name="notification_channel_ramadan_desc">রমজানে সেহরি, ইফতার ও লাইলাতুল কদরের রিমাইন্ডার</string>
+    <string name="notification_channel_jumuah_name">জুমার খুতবা রিমাইন্ডার</string>
+    <string name="notification_channel_jumuah_desc">আপনার মসজিদের জুমার খুতবার আগে ঐচ্ছিক শুক্রবারের রিমাইন্ডার</string>
+    <string name="notification_channel_quran_media_name">কুরআন তেলাওয়াত প্লেয়ার</string>
+    <string name="notification_channel_quran_media_desc">চলমান কুরআন অডিও তেলাওয়াতের প্লেব্যাক নিয়ন্ত্রণ</string>
+    <string name="notif_next_prayer_at">পরবর্তী: %1$s %2$s-এ</string>
+    <string name="notif_next_prayer">পরবর্তী: %1$s</string>
+    <string name="notif_prayer_time">নামাজের সময়</string>
+    <string name="notif_perform_wudu">ওজু করুন</string>
+    <string name="notif_prepare">প্রস্তুত হোন</string>
+    <string name="notif_jumuah_reminder">জুমার রিমাইন্ডার</string>
+    <string name="notif_preview_prefix">প্রিভিউ · </string>
+
+    <!-- Widgets -->
+    <string name="widget_small_label">পরবর্তী নামাজ (সংক্ষিপ্ত)</string>
+    <string name="widget_small_desc">পরবর্তী নামাজের নাম, সময় ও বাকি সময় দেখায়।</string>
+    <string name="widget_medium_label">দৈনিক নামাজ ও হিজরি</string>
+    <string name="widget_medium_desc">পাঁচ ওয়াক্ত নামাজের সময়, পরবর্তী নামাজ ও হিজরি তারিখ দেখায়।</string>
+    <string name="widget_large_label">নামাজের সময়সূচি ও দ্রুত অ্যাক্সেস</string>
+    <string name="widget_large_desc">সম্পূর্ণ দৈনিক নামাজের সময়, কাউন্টডাউন, গ্রেগরিয়ান ও হিজরি তারিখ, অবস্থান ও দ্রুত শর্টকাট।</string>
+
+    <!-- Unified App-Wide Sharing -->
+    <string name="share_sheet_title">শেয়ার করুন</string>
+    <string name="share_reflection_sheet_title">অনুধাবন শেয়ার করুন</string>
+    <string name="share_as_image">ছবি হিসেবে শেয়ার করুন</string>
+    <string name="share_as_image_desc">আরবি ও চালু থাকা অনুবাদসহ গাঢ় সবুজ VELICHAM কার্ড তৈরি করুন</string>
+    <string name="share_save_image">ছবি সংরক্ষণ করুন</string>
+    <string name="share_save_image_desc">এই কার্ডটি গ্যালারির Pictures/Velicham-এ সংরক্ষণ করুন</string>
+    <string name="share_as_text">টেক্সট হিসেবে শেয়ার করুন</string>
+    <string name="share_as_text_desc">যেকোনো অ্যাপে কপি বা ফরোয়ার্ড করার জন্য পরিষ্কার টেক্সট</string>
+    <string name="share_chooser_image_title">VELICHAM ছবি শেয়ার করুন</string>
+    <string name="share_chooser_text_title">VELICHAM থেকে শেয়ার করুন</string>
+    <string name="share_footer_text">VELICHAM থেকে শেয়ার করা হয়েছে</string>
+    <string name="share_includes_prefix">অন্তর্ভুক্ত: %1$s</string>
+    <string name="share_button_cd">%1$s শেয়ার করুন</string>
+    <string name="share_saved_to_gallery">ছবি Pictures/Velicham-এ সংরক্ষিত হয়েছে</string>
+    <string name="share_save_failed">ছবি সংরক্ষণ করা যায়নি। অনুগ্রহ করে আবার চেষ্টা করুন।</string>
+    <string name="share_save_permission_denied">এই Android সংস্করণে ছবি সংরক্ষণ করতে স্টোরেজ অনুমতি প্রয়োজন।</string>
+    <string name="share_image_export_failed">শেয়ার করার জন্য ছবি প্রস্তুত করা যায়নি। আবার চেষ্টা করুন।</string>
+    <string name="share_no_app_available">এটি শেয়ার করার জন্য কোনো উপযুক্ত অ্যাপ পাওয়া যায়নি।</string>
+    <string name="share_action_retry">আবার চেষ্টা করুন</string>
+    <string name="share_category_hadith_plain">হাদিস</string>
+    <string name="share_category_dua">দুআ</string>
+
+    <!-- Digital Tasbih -->
+    <string name="tasbih_title">ডিজিটাল তাসবিহ</string>
+    <string name="tasbih_subtitle">অফলাইন জিকির গণনা ও দৈনিক মোট</string>
+    <string name="tasbih_tap_to_count">গণনা করতে ট্যাপ করুন</string>
+    <string name="tasbih_cycle_complete">চক্র সম্পন্ন</string>
+    <string name="tasbih_target_format">লক্ষ্য %1$d</string>
+    <string name="tasbih_custom_target">কাস্টম</string>
+    <string name="tasbih_undo">পূর্বাবস্থা</string>
+    <string name="tasbih_reset">রিসেট</string>
+    <string name="tasbih_today">আজ</string>
+    <string name="tasbih_cycles_today">আজকের চক্র</string>
+    <string name="tasbih_all_time">মোট</string>
+    <string name="tasbih_reset_dialog_title">তাসবিহ কাউন্টার রিসেট করবেন?</string>
+    <string name="tasbih_reset_dialog_message">এটি বর্তমান সেশনের গণনা ০-তে রিসেট করবে এবং আপনার দৈনিক ও মোট হিসাব সুরক্ষিত রাখবে।</string>
+    <string name="tasbih_custom_target_title">কাস্টম তাসবিহ লক্ষ্য</string>
+    <string name="tasbih_custom_target_hint">পুনরাবৃত্তি (১ – ১০,০০০)</string>
+    <string name="tasbih_haptic_intensity_label">কম্পনের তীব্রতা</string>
+    <string name="tasbih_haptic_off">বন্ধ</string>
+    <string name="tasbih_haptic_light">হালকা</string>
+    <string name="tasbih_haptic_medium">মাঝারি</string>
+    <string name="tasbih_haptic_strong">তীব্র</string>
+    <string name="tasbih_haptic_status_format">কম্পন: %1$s</string>
+    <string name="tasbih_sound_cue_label">ট্যাপ শব্দ</string>
+    <string name="tasbih_sound_off">বন্ধ</string>
+    <string name="tasbih_sound_click">ক্লিক</string>
+    <string name="tasbih_sound_bead">দানা</string>
+    <string name="tasbih_sound_status_format">শব্দ: %1$s</string>
+    <string name="tasbih_cycle_milestone_title">চক্র ধ্বনি ও মাইলফলক ব্যানার</string>
+    <string name="tasbih_cycle_milestone_subtitle">লক্ষ্য পূর্ণ হলে মৃদু সুর (শব্দ চালু থাকলে) ও সম্পন্ন চক্রের সারসংক্ষেপ দেখান</string>
+    <string name="tasbih_milestone_banner_title">চক্র সম্পন্ন · %1$d %2$s</string>
+    <string name="tasbih_milestone_banner_summary">এই সেশনে %1$d চক্র · আজ %2$d · আজ %3$d জিকির</string>
+</resources>

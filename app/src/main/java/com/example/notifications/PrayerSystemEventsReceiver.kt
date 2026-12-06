@@ -4,6 +4,7 @@ import android.app.AlarmManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import com.example.widgets.WidgetUpdateCoordinator
 
 /**
  * Reschedules prayer alarms reliably on device reboot, Direct Boot, app upgrade,
@@ -25,6 +26,11 @@ class PrayerSystemEventsReceiver : BroadcastReceiver() {
                     reason = action,
                     forceReschedule = true
                 )
+                WorshipReminderScheduler(context).syncAll(
+                    preferences = savedPrefs,
+                    reason = action,
+                    forceReschedule = true
+                )
             }
             val dailySnapshot = DailyReminderStateStore.loadPreferencesSnapshot(context)
             if (dailySnapshot != null) {
@@ -34,6 +40,7 @@ class PrayerSystemEventsReceiver : BroadcastReceiver() {
                     forceReschedule = true
                 )
             }
+            WidgetUpdateCoordinator.refreshAllWidgets(context)
         } finally {
             pendingResult?.finish()
         }

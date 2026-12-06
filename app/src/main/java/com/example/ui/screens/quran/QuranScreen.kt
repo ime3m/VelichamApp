@@ -59,8 +59,13 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.data.quran.db.SurahEntity
+import com.example.domain.model.AppLanguage
 import com.example.domain.model.JuzSummary
 import com.example.domain.model.QuranCatalog
+import com.example.domain.model.TranslationLanguage
+import com.example.domain.model.TranslationLanguageCatalog
+import com.example.notifications.ActiveAdhanPlayback
+import com.example.ui.components.AnimatedActiveAdhanStatusPill
 import com.example.ui.components.LocalBottomNavOverlayHeight
 import com.example.ui.components.VelichamIcons
 import com.example.ui.theme.AmiriFontFamily
@@ -79,8 +84,13 @@ private enum class IndexBrowseTab(val label: String) {
 @Composable
 fun QuranScreen(
     modifier: Modifier = Modifier,
+    appLanguage: AppLanguage = AppLanguage.ENGLISH,
+    translationLanguage: TranslationLanguage = TranslationLanguageCatalog.ENGLISH,
     initialOpenRequest: Pair<Int, Int>? = null,
     onConsumeInitialOpenRequest: () -> Unit = {},
+    onImmersiveModeChange: (Boolean) -> Unit = {},
+    activeAdhanPlayback: ActiveAdhanPlayback? = null,
+    onReopenActiveAdhan: () -> Unit = {},
     quranViewModel: QuranViewModel = viewModel()
 ) {
     val uiState by quranViewModel.uiState.collectAsStateWithLifecycle()
@@ -113,36 +123,50 @@ fun QuranScreen(
         }
     }
 
+    androidx.compose.runtime.LaunchedEffect(uiState.subPage) {
+        if (uiState.subPage != QuranSubPage.READER) {
+            onImmersiveModeChange(false)
+        }
+    }
+
     when (uiState.subPage) {
         QuranSubPage.INDEX -> QuranIndexView(
             uiState = uiState,
             onOpenSurah = { surahNum, ayahNum -> quranViewModel.openSurah(surahNum, ayahNum) },
             onOpenPage = { pageNum -> quranViewModel.openMushafPage(pageNum) },
             onOpenJuz = { juzNum -> quranViewModel.openJuz(juzNum) },
+            onOpenBookMode = { quranViewModel.openMushafBookAtLastRead() },
             onSearchQueryChange = quranViewModel::onSearchQueryChange,
-            onOpenLanguageLibrary = { quranViewModel.navigateToSubPage(QuranSubPage.LANGUAGE_LIBRARY) },
             onOpenBookmarks = { quranViewModel.navigateToSubPage(QuranSubPage.BOOKMARKS) },
             onOpenAudioSettings = { quranViewModel.navigateToSubPage(QuranSubPage.AUDIO_SETTINGS) },
             onRetryInit = quranViewModel::initializeArabicQuran,
+            activeAdhanPlayback = activeAdhanPlayback,
+            onReopenActiveAdhan = onReopenActiveAdhan,
             modifier = modifier
         )
 
         QuranSubPage.READER -> QuranReaderScreen(
             uiState = uiState,
             onBack = { quranViewModel.navigateBackToIndex() },
-            onClearPendingScroll = quranViewModel::clearPendingScrollAyah,
+            onClearPendingScroll = quranViewModel::clearPendingScrollTarget,
             onUpdateLastRead = quranViewModel::updateLastReadPosition,
             onOpenLanguageLibrary = { quranViewModel.navigateToSubPage(QuranSubPage.LANGUAGE_LIBRARY) },
             onOpenAudioSettings = { quranViewModel.navigateToSubPage(QuranSubPage.AUDIO_SETTINGS) },
             onSetReadingLayout = quranViewModel::setReadingLayout,
+            onSetMushafBookTheme = quranViewModel::setMushafBookTheme,
             onSetDisplayMode = quranViewModel::setDisplayMode,
             onSelectSingleTranslation = quranViewModel::useTranslationInReader,
             onToggleMultiTranslation = quranViewModel::toggleTranslationInReader,
             onSetArabicFontSize = quranViewModel::setArabicFontSize,
             onSetTranslationFontSize = quranViewModel::setTranslationFontSize,
             onSelectReciter = quranViewModel::selectReciter,
+            onSearchQueryChange = quranViewModel::onSearchQueryChange,
+            onInspectAyah = quranViewModel::loadTranslationsForAyahInspector,
+            onDownloadAppLanguageTranslation = quranViewModel::downloadAppLanguageTranslation,
             onToggleBookmark = quranViewModel::toggleBookmark,
             onOpenSurah = { surahNum, ayahNum -> quranViewModel.openSurah(surahNum, ayahNum) },
+            onNavigateNextSurah = { quranViewModel.navigateToNextSurah() },
+            onNavigatePreviousSurah = { quranViewModel.navigateToPreviousSurah() },
             onOpenMushafPage = { pageNum -> quranViewModel.openMushafPage(pageNum) },
             onOpenJuz = { juzNum -> quranViewModel.openJuz(juzNum) },
             onMushafPageSettled = quranViewModel::onMushafPageSettled,
@@ -159,6 +183,9 @@ fun QuranScreen(
                 quranViewModel.downloadSurahAudio(surahNum, reciter)
             },
             onDeleteSurahAudio = quranViewModel::deleteSurahAudio,
+            onImmersiveModeChange = onImmersiveModeChange,
+            activeAdhanPlayback = activeAdhanPlayback,
+            onReopenActiveAdhan = onReopenActiveAdhan,
             modifier = modifier
         )
 
@@ -174,6 +201,8 @@ fun QuranScreen(
                     uiState.settings.lastReadAyah
                 )
             },
+            appLanguage = appLanguage,
+            translationLanguage = translationLanguage,
             modifier = modifier
         )
 
@@ -205,11 +234,13 @@ private fun QuranIndexView(
     onOpenSurah: (surahNumber: Int, ayahNumber: Int) -> Unit,
     onOpenPage: (pageNumber: Int) -> Unit,
     onOpenJuz: (juzNumber: Int) -> Unit,
+    onOpenBookMode: () -> Unit,
     onSearchQueryChange: (String) -> Unit,
-    onOpenLanguageLibrary: () -> Unit,
     onOpenBookmarks: () -> Unit,
     onOpenAudioSettings: () -> Unit,
     onRetryInit: () -> Unit,
+    activeAdhanPlayback: ActiveAdhanPlayback? = null,
+    onReopenActiveAdhan: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     var showJumpDialog by remember { mutableStateOf(false) }
@@ -290,6 +321,14 @@ private fun QuranIndexView(
                     }
                 }
 
+                AnimatedActiveAdhanStatusPill(
+                    activePlayback = activeAdhanPlayback,
+                    onClick = onReopenActiveAdhan,
+                    pillTestTag = "quran_active_adhan_pill",
+                    textTestTag = "quran_active_adhan_pill_text",
+                    modifier = Modifier.padding(top = 10.dp)
+                )
+
                 Spacer(modifier = Modifier.height(14.dp))
 
                 // Quick action pills (borderless tonal surfaces)
@@ -299,12 +338,11 @@ private fun QuranIndexView(
                         .horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    val count = uiState.downloadedPackages.size
                     QuranQuickPill(
-                        icon = VelichamIcons.Languages,
-                        label = if (count > 0) "Languages ($count)" else "Languages",
-                        onClick = onOpenLanguageLibrary,
-                        modifier = Modifier.testTag("open_language_library_chip")
+                        icon = VelichamIcons.BookOpen,
+                        label = "Book Mode",
+                        onClick = onOpenBookMode,
+                        modifier = Modifier.testTag("open_mushaf_book_chip")
                     )
                     QuranQuickPill(
                         icon = VelichamIcons.AudioLines,

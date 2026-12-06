@@ -7,8 +7,18 @@ enum class QuranDisplayMode(val label: String, val description: String) {
 }
 
 enum class QuranReadingLayout(val label: String) {
+    MUSHAF_BOOK("Book"),
     MUSHAF("Mushaf"),
-    SCROLLING("Scrolling")
+    SCROLLING("Scrolling");
+
+    val isMushafPageBased: Boolean
+        get() = this == MUSHAF || this == MUSHAF_BOOK
+}
+
+enum class MushafBookTheme(val label: String) {
+    LIGHT("Light"),
+    SEPIA("Sepia"),
+    DARK("Dark")
 }
 
 data class TranslationEditionCatalogItem(
@@ -300,6 +310,7 @@ object QuranCatalog {
 
 data class QuranReaderSettings(
     val readingLayout: QuranReadingLayout = QuranReadingLayout.MUSHAF,
+    val mushafBookTheme: MushafBookTheme = MushafBookTheme.LIGHT,
     val displayMode: QuranDisplayMode = QuranDisplayMode.ARABIC_ONLY,
     val activeTranslationIds: Set<String> = emptySet(),
     val arabicFontSizeSp: Float = 28f,

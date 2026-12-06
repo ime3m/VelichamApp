@@ -18,6 +18,7 @@ import com.example.data.qaza.QazaRepository
 import com.example.data.reminders.DailyReminderRepository
 import com.example.domain.hijri.HijriCalendarEngine
 import com.example.domain.model.AdhanSound
+import com.example.domain.model.AppLanguage
 import com.example.domain.model.AsrSchool
 import com.example.domain.model.CalculationMethod
 import com.example.domain.model.DailyIslamicReminder
@@ -26,19 +27,34 @@ import com.example.domain.model.LocationSource
 import com.example.domain.model.NextPrayerInfo
 import com.example.domain.model.PrayerAlertMode
 import com.example.domain.model.PrayerName
+import com.example.domain.model.PrayerTimeTarget
+import com.example.domain.model.PrepReminderStyle
 import com.example.domain.model.ReminderSyncState
+import com.example.domain.model.TasbihHapticIntensity
+import com.example.domain.model.TasbihSoundCue
+import com.example.domain.model.TranslationLanguage
 import com.example.domain.model.UserLocation
 import com.example.domain.model.UserPreferences
 import com.example.domain.prayer.PrayerTimeCalculator
+import com.example.localization.AppLocaleManager
 import com.example.notifications.AdhanPlaybackService
 import com.example.notifications.AdhanPreviewPlayer
 import com.example.notifications.AdhanPreviewState
 import com.example.notifications.AdhanSoundHelper
 import com.example.notifications.AudioAllowanceReason
 import com.example.notifications.DailyReminderScheduler
+import com.example.notifications.DailyReminderStateStore
 import com.example.notifications.NotificationStateStore
 import com.example.notifications.OfflineScheduleSnapshot
 import com.example.notifications.PrayerNotificationScheduler
+import com.example.notifications.ActiveAdhanPlayback
+import com.example.notifications.PrayerChannelsHealth
+import com.example.notifications.TestNotificationBlockReason
+import com.example.notifications.TestNotificationResult
+import com.example.notifications.WorshipReminderScheduler
+import com.example.notifications.WorshipReminderStateStore
+import com.example.notifications.WorshipScheduledAlert
+import com.example.widgets.WidgetUpdateCoordinator
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -71,12 +87,23 @@ data class HijriDateSummary(
     val formatted: String get() = "$day $monthName $year AH"
 }
 
+data class TestNotificationFeedback(
+    val message: String,
+    val isBlocked: Boolean,
+    val blockReason: TestNotificationBlockReason? = null,
+    val channelId: String? = null,
+    val prayer: PrayerName? = null
+)
+
 data class NotificationHealthState(
     val hasNotificationPermission: Boolean = true,
     val canScheduleExactAlarms: Boolean = true,
     val isIgnoringBatteryOptimizations: Boolean = true,
+    val channelsHealth: PrayerChannelsHealth = PrayerChannelsHealth(),
     val audioAllowanceReason: AudioAllowanceReason = AudioAllowanceReason.ALLOWED,
-    val scheduleSnapshot: OfflineScheduleSnapshot = OfflineScheduleSnapshot()
+    val scheduleSnapshot: OfflineScheduleSnapshot = OfflineScheduleSnapshot(),
+    val worshipAlerts: List<WorshipScheduledAlert> = emptyList(),
+    val nextDailyReminderEpochMs: Long = 0L
 )
 
 data class VelichamUiState(
@@ -100,6 +127,8 @@ data class VelichamUiState(
     val isSearchingCities: Boolean = false,
     val notificationHealth: NotificationHealthState = NotificationHealthState(),
     val adhanPreviewState: AdhanPreviewState = AdhanPreviewState(),
+    val activeAdhanPlayback: ActiveAdhanPlayback? = null,
+    val testNotificationFeedback: TestNotificationFeedback? = null,
     val todayReminder: DailyIslamicReminder? = null,
     val allReminders: List<DailyIslamicReminder> = emptyList(),
     val reminderSyncState: ReminderSyncState = ReminderSyncState.Idle,
@@ -123,6 +152,7 @@ private data class TransientState(
     val citySearchResults: List<UserLocation> = CityGazetteer.search("").map { it.toUserLocation(LocationSource.MANUAL) },
     val isSearchingCities: Boolean = false,
     val notificationHealth: NotificationHealthState = NotificationHealthState(),
+    val testNotificationFeedback: TestNotificationFeedback? = null,
     val reminderSyncState: ReminderSyncState = ReminderSyncState.Idle
 )
 
@@ -133,6 +163,7 @@ class VelichamViewModel(application: Application) : AndroidViewModel(application
     private val locationRepo = LocationRepository(appContext)
     private val notificationScheduler = PrayerNotificationScheduler(appContext)
     private val dailyReminderScheduler = DailyReminderScheduler(appContext)
+    private val worshipReminderScheduler = WorshipReminderScheduler(appContext)
     private val dailyReminderRepo = DailyReminderRepository(appContext)
     private val qazaRepo = QazaRepository(appContext)
     private val adhanPreviewPlayer = AdhanPreviewPlayer(appContext)
@@ -148,12 +179,16 @@ class VelichamViewModel(application: Application) : AndroidViewModel(application
 
     private var searchJob: Job? = null
     private var gpsJob: Job? = null
+    private var lastKnownNotifPerm: Boolean? = null
+    private var lastKnownExactAlarm: Boolean? = null
+    private var lastKnownChannelsOk: Boolean? = null
 
     private val remindersAndAudioFlow = combine(
         adhanPreviewPlayer.state,
+        AdhanPlaybackService.activePlayback,
         dailyReminderRepo.observeReminders()
-    ) { previewState, reminders ->
-        previewState to reminders
+    ) { previewState, activePlayback, reminders ->
+        Triple(previewState, activePlayback, reminders)
     }
 
     private val qazaBundleFlow = combine(
@@ -169,7 +204,7 @@ class VelichamViewModel(application: Application) : AndroidViewModel(application
         transient,
         remindersAndAudioFlow,
         qazaBundleFlow
-    ) { loaded, prefs, ui, (previewState, reminders), (qazaOverview, qazaStatus) ->
+    ) { loaded, prefs, ui, (previewState, activePlayback, reminders), (qazaOverview, qazaStatus) ->
         val location = prefs.location
         val zone: ZoneId = location?.zoneId ?: ZoneId.systemDefault()
         val localNow = ui.nowInstant.atZone(zone)
@@ -180,7 +215,8 @@ class VelichamViewModel(application: Application) : AndroidViewModel(application
                 date = displayedDate,
                 location = loc,
                 method = prefs.calculationMethod,
-                asrSchool = prefs.asrSchool
+                asrSchool = prefs.asrSchool,
+                minuteAdjustments = prefs.manualMinuteOffsets
             )
         }
 
@@ -189,7 +225,8 @@ class VelichamViewModel(application: Application) : AndroidViewModel(application
                 now = ui.nowInstant,
                 location = loc,
                 method = prefs.calculationMethod,
-                asrSchool = prefs.asrSchool
+                asrSchool = prefs.asrSchool,
+                minuteAdjustments = prefs.manualMinuteOffsets
             )
         }
 
@@ -229,6 +266,8 @@ class VelichamViewModel(application: Application) : AndroidViewModel(application
             isSearchingCities = ui.isSearchingCities,
             notificationHealth = ui.notificationHealth,
             adhanPreviewState = previewState,
+            activeAdhanPlayback = activePlayback,
+            testNotificationFeedback = ui.testNotificationFeedback,
             todayReminder = todayReminder,
             allReminders = reminders,
             reminderSyncState = ui.reminderSyncState,
@@ -251,6 +290,9 @@ class VelichamViewModel(application: Application) : AndroidViewModel(application
 
         viewModelScope.launch {
             preferencesRepo.preferencesFlow.collect { prefs ->
+                AppLocaleManager.saveLanguageSync(appContext, prefs.appLanguage)
+                AppLocaleManager.saveTranslationLanguageSync(appContext, prefs.translationLanguage)
+                AppLocaleManager.saveShowMeaningsSync(appContext, prefs.showMeanings)
                 prefsFlow.value = prefs
                 isPrefsLoaded.value = true
                 notificationScheduler.syncSchedule(prefs, reason = "preferences_updated")
@@ -258,7 +300,17 @@ class VelichamViewModel(application: Application) : AndroidViewModel(application
                     preferences = prefs.dailyReminder,
                     reason = "daily_prefs_updated"
                 )
+                worshipReminderScheduler.syncAll(prefs, reason = "preferences_updated")
+                WidgetUpdateCoordinator.refreshAllWidgets(appContext)
                 updateNotificationHealthState(prefs)
+            }
+        }
+
+        viewModelScope.launch {
+            AdhanPlaybackService.activePlayback.collect { playback ->
+                if (playback != null) {
+                    adhanPreviewPlayer.stop()
+                }
             }
         }
 
@@ -272,20 +324,44 @@ class VelichamViewModel(application: Application) : AndroidViewModel(application
 
     fun onAppForegrounded() {
         val prefs = prefsFlow.value
+        val currentHealth = readNotificationHealth(prefs)
+        val permissionChanged = (lastKnownNotifPerm != null && lastKnownNotifPerm != currentHealth.hasNotificationPermission) ||
+            (lastKnownExactAlarm != null && lastKnownExactAlarm != currentHealth.canScheduleExactAlarms) ||
+            (lastKnownChannelsOk != null && lastKnownChannelsOk != currentHealth.channelsHealth.allActiveChannelsEnabled)
+        lastKnownNotifPerm = currentHealth.hasNotificationPermission
+        lastKnownExactAlarm = currentHealth.canScheduleExactAlarms
+        lastKnownChannelsOk = currentHealth.channelsHealth.allActiveChannelsEnabled
+
         if (isPrefsLoaded.value) {
-            notificationScheduler.syncSchedule(prefs, reason = "foreground_check")
+            val syncReason = if (permissionChanged) "permission_state_changed" else "foreground_check"
+            notificationScheduler.syncSchedule(
+                preferences = prefs,
+                reason = syncReason,
+                forceReschedule = permissionChanged
+            )
             dailyReminderScheduler.syncDailySchedule(
                 preferences = prefs.dailyReminder,
-                reason = "foreground_check"
+                reason = syncReason,
+                forceReschedule = permissionChanged
             )
+            worshipReminderScheduler.syncAll(
+                preferences = prefs,
+                reason = syncReason,
+                forceReschedule = permissionChanged
+            )
+            WidgetUpdateCoordinator.refreshAllWidgets(appContext)
             updateNotificationHealthState(prefs)
         } else {
-            updateNotificationHealthState(prefs)
+            transient.update { it.copy(notificationHealth = currentHealth) }
         }
     }
 
     fun refreshNotificationDiagnostics() {
         val prefs = prefsFlow.value
+        val currentHealth = readNotificationHealth(prefs)
+        lastKnownNotifPerm = currentHealth.hasNotificationPermission
+        lastKnownExactAlarm = currentHealth.canScheduleExactAlarms
+        lastKnownChannelsOk = currentHealth.channelsHealth.allActiveChannelsEnabled
         if (isPrefsLoaded.value) {
             notificationScheduler.syncSchedule(
                 preferences = prefs,
@@ -297,16 +373,25 @@ class VelichamViewModel(application: Application) : AndroidViewModel(application
                 reason = "diagnostics_refresh",
                 forceReschedule = true
             )
+            worshipReminderScheduler.syncAll(
+                preferences = prefs,
+                reason = "diagnostics_refresh",
+                forceReschedule = true
+            )
         }
         updateNotificationHealthState(prefs)
     }
 
     private fun updateNotificationHealthState(prefs: UserPreferences) {
-        transient.update { it.copy(notificationHealth = readNotificationHealth(prefs)) }
+        val health = readNotificationHealth(prefs)
+        lastKnownNotifPerm = health.hasNotificationPermission
+        lastKnownExactAlarm = health.canScheduleExactAlarms
+        lastKnownChannelsOk = health.channelsHealth.allActiveChannelsEnabled
+        transient.update { it.copy(notificationHealth = health) }
     }
 
     private fun readNotificationHealth(prefs: UserPreferences): NotificationHealthState {
-        val hasNotifPerm = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        val runtimeNotifPerm = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             ContextCompat.checkSelfPermission(
                 appContext,
                 Manifest.permission.POST_NOTIFICATIONS
@@ -314,6 +399,8 @@ class VelichamViewModel(application: Application) : AndroidViewModel(application
         } else {
             true
         }
+        val channelsHealth = AdhanSoundHelper.inspectPrayerChannelsHealth(appContext, prefs)
+        val hasNotifPerm = runtimeNotifPerm && channelsHealth.areAppNotificationsEnabled
         val canExact = notificationScheduler.canScheduleExactAlarms()
         val pm = appContext.getSystemService(Context.POWER_SERVICE) as? PowerManager
         val ignoringBattery = pm?.isIgnoringBatteryOptimizations(appContext.packageName) ?: true
@@ -322,13 +409,22 @@ class VelichamViewModel(application: Application) : AndroidViewModel(application
             respectDndAndSilent = prefs.respectDndAndSilentMode
         )
         val snapshot = NotificationStateStore.loadSnapshot(appContext)
+        val worshipAlerts = WorshipReminderStateStore.loadScheduled(appContext)
+        val dailyNext = if (prefs.dailyReminder.enabled) {
+            DailyReminderStateStore.scheduledTriggerEpochMs(appContext)
+        } else {
+            0L
+        }
 
         return NotificationHealthState(
             hasNotificationPermission = hasNotifPerm,
             canScheduleExactAlarms = canExact,
             isIgnoringBatteryOptimizations = ignoringBattery,
+            channelsHealth = channelsHealth,
             audioAllowanceReason = allowance.reason,
-            scheduleSnapshot = snapshot
+            scheduleSnapshot = snapshot,
+            worshipAlerts = worshipAlerts,
+            nextDailyReminderEpochMs = dailyNext
         )
     }
 
@@ -488,6 +584,12 @@ class VelichamViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    fun selectPrayerAdhanSound(prayer: PrayerName, sound: AdhanSound) {
+        viewModelScope.launch {
+            preferencesRepo.setPrayerAdhanSound(prayer, sound)
+        }
+    }
+
     fun setRespectDndAndSilentMode(respect: Boolean) {
         viewModelScope.launch {
             preferencesRepo.setRespectDndAndSilentMode(respect)
@@ -502,8 +604,64 @@ class VelichamViewModel(application: Application) : AndroidViewModel(application
         adhanPreviewPlayer.stop()
     }
 
-    fun sendTestPrayerNotification() {
-        notificationScheduler.triggerTestNotification(prefsFlow.value)
+    fun sendTestPrayerNotification(prayer: PrayerName? = null) {
+        // Stop any in-app preview audio so it never overlaps test notification audio
+        adhanPreviewPlayer.stop()
+        val prefs = prefsFlow.value
+        val result = notificationScheduler.triggerTestNotification(
+            preferences = prefs,
+            prayerOverride = prayer
+        )
+        val feedback = when (result) {
+            is TestNotificationResult.Launched -> TestNotificationFeedback(
+                message = result.message,
+                isBlocked = false,
+                prayer = result.prayer
+            )
+            is TestNotificationResult.Blocked -> TestNotificationFeedback(
+                message = result.message,
+                isBlocked = true,
+                blockReason = result.reason,
+                channelId = result.channelId,
+                prayer = result.prayer
+            )
+        }
+        transient.update {
+            it.copy(
+                notificationHealth = readNotificationHealth(prefs),
+                testNotificationFeedback = feedback
+            )
+        }
+    }
+
+    fun stopTestNotificationAudio() {
+        adhanPreviewPlayer.stop()
+        notificationScheduler.stopAllTestPlaybackAndNotifications()
+        transient.update {
+            it.copy(
+                testNotificationFeedback = TestNotificationFeedback(
+                    message = "Test notification audio stopped.",
+                    isBlocked = false
+                )
+            )
+        }
+    }
+
+    fun stopActiveAdhan() {
+        adhanPreviewPlayer.stop()
+        AdhanPlaybackService.stopPlayback(appContext)
+    }
+
+    fun keepListeningActiveAdhan() {
+        AdhanPlaybackService.dismissCardForCurrentSession()
+    }
+
+    fun reopenActiveAdhanCard() {
+        AdhanPlaybackService.reopenCardForCurrentSession()
+    }
+
+    fun clearTestNotificationFeedback() {
+        transient.update { it.copy(testNotificationFeedback = null) }
     }
 
     // Wudu Prayer Preparation Reminder controls
@@ -535,6 +693,29 @@ class VelichamViewModel(application: Application) : AndroidViewModel(application
         notificationScheduler.triggerTestPrepNotification(prefsFlow.value)
     }
 
+    // Optional Friday Jumu'ah Khutbah Reminder controls
+    fun setJumuahReminderEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            preferencesRepo.setJumuahReminderEnabled(enabled)
+        }
+    }
+
+    fun setJumuahKhutbahTime(hour: Int, minute: Int) {
+        viewModelScope.launch {
+            preferencesRepo.setJumuahKhutbahTime(hour, minute)
+        }
+    }
+
+    fun setJumuahMinutesBefore(minutesBefore: Int) {
+        viewModelScope.launch {
+            preferencesRepo.setJumuahMinutesBefore(minutesBefore)
+        }
+    }
+
+    fun sendTestJumuahNotification() {
+        notificationScheduler.triggerTestJumuahNotification(prefsFlow.value)
+    }
+
     fun setDailyReminderEnabled(enabled: Boolean) {
         viewModelScope.launch {
             preferencesRepo.setDailyReminderEnabled(enabled)
@@ -556,6 +737,64 @@ class VelichamViewModel(application: Application) : AndroidViewModel(application
     fun setDailyReminderShowMalayalam(show: Boolean) {
         viewModelScope.launch {
             preferencesRepo.setDailyReminderShowMalayalam(show)
+        }
+    }
+
+    fun setDailyReminderShowSelectedLanguage(show: Boolean) {
+        viewModelScope.launch {
+            preferencesRepo.setDailyReminderShowSelectedLanguage(show)
+        }
+    }
+
+    fun confirmInitialLanguages(
+        appLanguage: AppLanguage,
+        translationLanguage: TranslationLanguage
+    ) {
+        viewModelScope.launch {
+            preferencesRepo.setInitialLanguages(
+                appLanguage = appLanguage,
+                translationLanguage = translationLanguage
+            )
+            val localizedCtx = AppLocaleManager.createLocalizedContext(appContext, appLanguage)
+            AdhanSoundHelper.ensureAllChannels(localizedCtx)
+        }
+    }
+
+    fun selectAppLanguage(language: AppLanguage, isFirstLaunch: Boolean = false) {
+        viewModelScope.launch {
+            preferencesRepo.setAppLanguage(language = language, isFirstLaunchSelection = isFirstLaunch)
+            val localizedCtx = AppLocaleManager.createLocalizedContext(appContext, language)
+            AdhanSoundHelper.ensureAllChannels(localizedCtx)
+        }
+    }
+
+    fun selectTranslationLanguage(language: TranslationLanguage) {
+        viewModelScope.launch {
+            preferencesRepo.setTranslationLanguage(language)
+        }
+    }
+
+    fun setShowMeanings(show: Boolean) {
+        viewModelScope.launch {
+            preferencesRepo.setShowMeanings(show)
+        }
+    }
+
+    fun setTasbihHapticIntensity(intensity: TasbihHapticIntensity) {
+        viewModelScope.launch {
+            preferencesRepo.setTasbihHapticIntensity(intensity)
+        }
+    }
+
+    fun setTasbihSoundCue(cue: TasbihSoundCue) {
+        viewModelScope.launch {
+            preferencesRepo.setTasbihSoundCue(cue)
+        }
+    }
+
+    fun setTasbihCycleMilestoneEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            preferencesRepo.setTasbihCycleMilestoneEnabled(enabled)
         }
     }
 
@@ -596,6 +835,58 @@ class VelichamViewModel(application: Application) : AndroidViewModel(application
     fun setHijriOffsetDays(offset: Int) {
         viewModelScope.launch {
             preferencesRepo.setHijriOffsetDays(offset)
+        }
+    }
+
+    fun setManualMinuteOffset(target: PrayerTimeTarget, offsetMinutes: Int) {
+        viewModelScope.launch {
+            preferencesRepo.setManualMinuteOffset(target, offsetMinutes)
+        }
+    }
+
+    fun resetManualMinuteOffsets() {
+        viewModelScope.launch {
+            preferencesRepo.resetManualMinuteOffsets()
+        }
+    }
+
+    fun setPrepReminderStyle(style: PrepReminderStyle) {
+        viewModelScope.launch {
+            preferencesRepo.setPrepReminderStyle(style)
+        }
+    }
+
+    fun setAdhkarMorningReminder(enabled: Boolean, hour: Int? = null, minute: Int? = null) {
+        viewModelScope.launch {
+            preferencesRepo.setAdhkarMorningReminder(enabled, hour, minute)
+        }
+    }
+
+    fun setAdhkarEveningReminder(enabled: Boolean, hour: Int? = null, minute: Int? = null) {
+        viewModelScope.launch {
+            preferencesRepo.setAdhkarEveningReminder(enabled, hour, minute)
+        }
+    }
+
+    fun sendTestAdhkarReminder(isMorning: Boolean) {
+        worshipReminderScheduler.triggerTestAdhkarReminder(isMorning)
+    }
+
+    fun setRamadanSuhoorReminder(enabled: Boolean, minutesBefore: Int? = null) {
+        viewModelScope.launch {
+            preferencesRepo.setRamadanSuhoorReminder(enabled, minutesBefore)
+        }
+    }
+
+    fun setRamadanIftarReminder(enabled: Boolean) {
+        viewModelScope.launch {
+            preferencesRepo.setRamadanIftarReminder(enabled)
+        }
+    }
+
+    fun setRamadanLaylatAlQadrReminder(enabled: Boolean) {
+        viewModelScope.launch {
+            preferencesRepo.setRamadanLaylatAlQadrReminder(enabled)
         }
     }
 

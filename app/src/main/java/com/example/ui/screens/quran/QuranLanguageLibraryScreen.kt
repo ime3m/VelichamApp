@@ -47,12 +47,17 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.R
 import com.example.data.quran.db.TranslationPackageEntity
+import com.example.domain.model.AppLanguage
 import com.example.domain.model.DownloadState
 import com.example.domain.model.QuranCatalog
 import com.example.domain.model.TranslationEditionCatalogItem
+import com.example.domain.model.TranslationLanguage
+import com.example.domain.model.TranslationLanguageCatalog
 import com.example.ui.components.LocalBottomNavOverlayHeight
 import com.example.ui.components.VelichamIcons
 import com.example.ui.theme.CreamWhite
@@ -69,6 +74,8 @@ fun QuranLanguageLibraryScreen(
     onDownload: (TranslationEditionCatalogItem) -> Unit,
     onDelete: (String) -> Unit,
     onUseInReader: (String) -> Unit,
+    appLanguage: AppLanguage = AppLanguage.ENGLISH,
+    translationLanguage: TranslationLanguage = TranslationLanguageCatalog.ENGLISH,
     modifier: Modifier = Modifier
 ) {
     BackHandler(onBack = onBack)
@@ -84,8 +91,8 @@ fun QuranLanguageLibraryScreen(
         "All", "Downloaded", "English", "Malayalam", "Urdu", "Hindi", "Tamil", "Bengali", "Indonesian", "More"
     )
 
-    val filteredEditions = remember(selectedFilter, downloadedMap) {
-        when (selectedFilter) {
+    val filteredEditions = remember(selectedFilter, downloadedMap, translationLanguage) {
+        val base = when (selectedFilter) {
             "All" -> QuranCatalog.translationEditions
             "Downloaded" -> QuranCatalog.translationEditions.filter { downloadedMap.containsKey(it.editionId) }
             "More" -> QuranCatalog.translationEditions.filter {
@@ -93,6 +100,8 @@ fun QuranLanguageLibraryScreen(
             }
             else -> QuranCatalog.translationEditions.filter { it.languageName == selectedFilter }
         }
+        // Surface the selected translation language's reviewed Quran editions first without hiding others
+        base.sortedByDescending { it.languageCode.equals(translationLanguage.code, ignoreCase = true) }
     }
 
     Box(
@@ -122,21 +131,42 @@ fun QuranLanguageLibraryScreen(
                 ) {
                     Icon(
                         imageVector = VelichamIcons.ArrowLeft,
-                        contentDescription = "Back to Quran",
+                        contentDescription = stringResource(R.string.action_back),
                         modifier = Modifier.size(20.dp)
                     )
                 }
                 Spacer(modifier = Modifier.width(4.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Language Library",
+                        text = stringResource(R.string.quran_language_library_title),
                         style = MaterialTheme.typography.headlineLarge,
                         color = MaterialTheme.colorScheme.onBackground
                     )
                     Text(
-                        text = "Download verified Quran translations for offline reading",
+                        text = stringResource(R.string.quran_language_library_subtitle),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
+            if (translationLanguage.preferredQuranEditionId == null) {
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.78f),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp, vertical = 6.dp)
+                        .testTag("quran_translation_unavailable_notice")
+                ) {
+                    Text(
+                        text = stringResource(
+                            R.string.translation_quran_unavailable,
+                            translationLanguage.nativeName
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
                     )
                 }
             }
