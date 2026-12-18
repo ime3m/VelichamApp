@@ -26,7 +26,8 @@
 
 <h2>1. Information We Use</h2>
 <ul>
-<li><strong>Location and city search:</strong> Starting with VELICHAM 6.0.10, the app does not request device location. Select a city from the bundled offline list. City searches and selections are processed on the device, not sent to an address lookup service. Prayer and fasting times and the Qibla direction are calculated on your device. Earlier versions may use device location with your permission and Android’s address lookup service; depending on the device and provider, that service may send coordinates or a city search to its provider. VELICHAM does not operate that address lookup service.</li>
+<li><strong>Location and city search:</strong> The VELICHAM 6.0.10 build does not request device location. Select a city from the bundled offline list. City searches and selections are processed on the device, not sent to an address lookup service. Prayer and fasting times and the Qibla direction are calculated on your device. Earlier versions (before 6.0.10) may use device location with your permission and Android’s address lookup service; depending on the device and provider, that service may send coordinates or a city search to its provider. VELICHAM does not operate that address lookup service.</li>
+<li><strong>Optional nearby city test (6.0.11 Internal Testing only):</strong> A local age check controls whether the feature is available; the birth date is not transmitted or retained. Eligible testers can choose to allow a single foreground request for approximate device location. Android’s location provider may use the network, depending on device settings. VELICHAM does not send or retain the provided coordinates. It matches them to an offline city and saves only a city the tester confirms. Manual city search is always available without permission.</li>
 <li><strong>App data:</strong> Preferences, bookmarks, reading progress, downloaded translations and prayer/Qaza records may be stored locally on your device.</li>
 <li><strong>Notifications:</strong> Prayer notifications and reminders are scheduled locally on your device.</li>
 <li><strong>Network requests:</strong> Downloading Quran content, streaming Quran audio or loading online reflections connects your device to third-party content providers. These providers may receive your IP address and standard technical request information.</li>
@@ -36,13 +37,13 @@
 <p>Information is used to provide prayer-time calculations, Qibla direction, Quran reading, translation downloads, audio playback, bookmarks and reminders. The current app project does not include account registration or a VELICHAM-operated advertising or analytics service.</p>
 
 <h2>3. Sharing and Third-Party Services</h2>
-<p>We do not sell personal information. The app does not send your location or locally saved prayer and Quran records to a VELICHAM-operated server. Older versions may use Google Play Services or Android’s address lookup provider for location. Versions 6.0.10 and later do not use these services for location. External Quran content providers operate under their own privacy policies.</p>
+<p>We do not sell personal information. The app does not send your location or locally saved prayer and Quran records to a VELICHAM-operated server. Older versions may use Google Play Services or Android’s address lookup provider for location. Version 6.0.10 does not use these services for location. The 6.0.11 internal test described below may use Android’s location provider, but not its address lookup service. External Quran content providers operate under their own privacy policies.</p>
 
 <h2>4. Data Storage and Deletion</h2>
 <p>App preferences, bookmarks, reading information, downloaded translations and prayer records are generally stored on your device. Versions 6.0.10 and later disable Android cloud backup for app data; earlier versions may be backed up by Android according to your device settings. You can clear app data or uninstall the app through Android settings. Third-party providers follow their own data-retention practices.</p>
 
 <h2>5. Permissions</h2>
-<p>You can manage notification permissions in Android settings. VELICHAM 6.0.10 and later do not need location permission. If you use an earlier version, you can decline its location permission and select a city manually.</p>
+<p>You can manage notification permissions in Android settings. VELICHAM 6.0.10 does not need location permission. The optional 6.0.11 internal test requests only approximate permission if the tester chooses the feature. If you use a version earlier than 6.0.10, you can decline its location permission and select a city manually.</p>
 
 <h2>6. Children's Privacy</h2>
 <p>VELICHAM is a general-purpose religious utility app and does not knowingly collect personal information from children. The app does not require users to create an account.</p>
